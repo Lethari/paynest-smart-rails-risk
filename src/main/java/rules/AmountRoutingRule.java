@@ -8,6 +8,7 @@ import java.util.Objects;
 
 public class AmountRoutingRule extends AbstractRoutingRule {
 
+    // This class implements a routing rule based on the transaction amount and configured thresholds.
     private final RoutingConfig config;
 
     public AmountRoutingRule(int priority, RoutingConfig config) {

@@ -1,39 +1,140 @@
 package routing;
 
-import routing.PaymentProvider;
-import domain.Transaction;
-
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import java.util.function.Predicate;
+import java.util.Objects;
+import java.util.Set;
 
-/**
- * Skeleton routing engine (Capstone 3 — students implement policy).
- */
+import config.RoutingConfig;
+import domain.Transaction;
+import providers.PaymentProvider;
+import rules.RoutingRule;
+
+
 public class DefaultRoutingEngine implements RoutingEngine {
 
-    private final List<?> rules;
+    private final List<RoutingRule> rules;
     private final List<PaymentProvider> providers;
+    private final RoutingConfig config;
 
-    public DefaultRoutingEngine(List<?> rules, List<PaymentProvider> providers) {
+    public DefaultRoutingEngine(List<RoutingRule> rules, List<PaymentProvider> providers, RoutingConfig config) {
         this.rules = new ArrayList<>(rules);
+        this.rules.sort(Comparator.comparingInt(RoutingRule::priority));
         this.providers = new ArrayList<>(providers);
+        this.config = Objects.requireNonNull(config, "RoutingConfig cannot be null");
     }
+
+    // This method checks if a given payment provider supports the bank associated with the transaction.
+    private boolean supportsBank(PaymentProvider provider, Transaction transaction) {
+
+        if (provider == null || transaction == null) {
+            return false;
+        }
+
+        Set<String> supportedBanks = config.getSupportedBanks().get(provider.getProviderId());
+        return supportedBanks != null && supportedBanks.stream()
+                .anyMatch(bank -> bank != null && bank.equalsIgnoreCase(transaction.getBank()));
+    }
+
+    // This method determines the preferred provider based on the transaction amount and configured thresholds.
+    private String getPreferredProviderId(Transaction transaction) {
+
+        BigDecimal lowAmountThreshold = config.getThresholds().get(RoutingConfig.LOW_AMOUNTS);
+
+        if (lowAmountThreshold == null) {
+            throw new IllegalStateException("Low amount threshold is not configured");
+        }
+        if (transaction.getAmount().compareTo(lowAmountThreshold) <= 0) {
+            return RoutingConfig.PROVIDER_A;
+        }
+            return RoutingConfig.PROVIDER_B;
+    }
+
+    // This method finds a provider by its ID from the list of available providers.
+    private PaymentProvider findProvider(String providerId) {
+
+        if (providerId == null) {
+            return null;
+        }
+
+        return providers.stream().filter(provider -> providerId.equals(provider.getProviderId()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    // This method finds an alternative provider if the preferred provider is unavailable or does not support the bank.
+    private PaymentProvider findAlternativeProvider(Transaction transaction, String preferredProviderId) {
+
+    for (String providerId : config.getProviderPriority()) {
+
+        if (providerId.equals(preferredProviderId)) {
+            continue;
+        }
+
+        PaymentProvider provider = findProvider(providerId);
+
+        if (provider != null && supportsBank(provider, transaction) && provider.isAvailable()) {
+            return provider;
+        }
+    }
+
+    return null;
+}
 
     @Override
     public RouteDecision route(Transaction transaction) {
-        // TODO: Select provider based on matching rules
-        PaymentProvider placeholder = null;
-        for (PaymentProvider provider : providers) {
-            placeholder = provider;
-            break;
+
+        if (transaction == null) {
+            return new RouteDecision(
+                    null,
+                    "Transaction cannot be null",
+                    List.of("INPUT_VALIDATION"),
+                    false);
         }
 
-        // TODO: Implement fallback logic when no provider is suitable
-        return new RouteDecision(
-                placeholder,
-                "TODO: routing not implemented",
-                List.of(),
-                false);
-    }
+        boolean bankSupported = providers.stream()
+                .anyMatch(provider -> supportsBank(provider, transaction));
+
+                if (!bankSupported) {
+                    return new RouteDecision(
+                            null,
+                            "Unsupported bank: " + transaction.getBank(),
+                            List.of("BANK_SUPPORT"),
+                            false);
+                }
+    
+        String preferredProviderId = getPreferredProviderId(transaction);
+
+PaymentProvider preferredProvider =
+        findProvider(preferredProviderId);
+
+if (preferredProvider != null && supportsBank(preferredProvider, transaction) && preferredProvider.isAvailable()) {
+
+    return new RouteDecision(
+            preferredProvider,
+            "Selected " + preferredProviderId
+                    + " based on transaction amount and provider availability.",
+            List.of(
+                    "BANK_SUPPORT",
+                    "AMOUNT_ROUTING",
+                    "PROVIDER_AVAILABILITY"
+            ),
+            false
+    );
+}
+
+return new RouteDecision(
+        null,
+        "Preferred provider " + preferredProviderId
+                + " is unavailable or does not support the bank.",
+        List.of(
+                "BANK_SUPPORT",
+                "AMOUNT_ROUTING",
+                "PROVIDER_AVAILABILITY"
+        ),
+        false
+);
+}
 }

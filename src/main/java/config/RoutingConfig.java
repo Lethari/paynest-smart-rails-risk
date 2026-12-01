@@ -10,18 +10,25 @@ import java.util.Set;
 
 public class RoutingConfig {
 
+    public static final String LOW_AMOUNTS = "LOW_AMOUNTS";
+    public static final String PROVIDER_A = "PROVIDER_A";
+    public static final String PROVIDER_B = "PROVIDER_B";
+
     private List<String> providerPriority;
-
     private Map<String, BigDecimal> thresholds;
-
     private Map<String, Set<String>> supportedBanks;
 
     public RoutingConfig() {
         this.providerPriority = new ArrayList<>();
+        this.providerPriority.addAll(List.of(PROVIDER_A, PROVIDER_B));
         this.thresholds = new HashMap<>();
         this.supportedBanks = new HashMap<>();
+        this.supportedBanks.put(PROVIDER_A,new HashSet<>(Set.of("FNB", "ABSA")));
+        this.supportedBanks.put(PROVIDER_B,new HashSet<>(Set.of("STANDARD_BANK", "CAPITEC")));
+        this.thresholds.put(LOW_AMOUNTS, new BigDecimal("1000.00"));
     }
 
+    // Getters and setters for the configuration properties
     public List<String> getProviderPriority() {
         return providerPriority;
     }

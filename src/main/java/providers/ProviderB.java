@@ -16,11 +16,16 @@ public class ProviderB extends BasePaymentProvider {
         }
 
         if (!isAvailable()) {
-            System.out.println("Provider B is unavailable.");
+            System.out.println("Provider_B is unavailable.");
             return false;
         }
 
-        System.out.println("Provider B processed the transaction successfully.");
+        System.out.println("Provider_B processed the transaction successfully.");
         return true;
+    }
+
+    @Override
+    public String getProviderId() {
+        return "PROVIDER_B";
     }
 }

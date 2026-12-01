@@ -7,6 +7,8 @@ import domain.Transaction;
  */
 public interface PaymentProvider {
 
+    String getProviderId();
+
     /**
      * Attempts to process the transaction through this provider.
      *

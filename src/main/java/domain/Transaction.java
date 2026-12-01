@@ -1,7 +1,7 @@
 package domain;
 
-import java.time.Instant;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Objects;
 
 
@@ -13,11 +13,12 @@ public class Transaction {
 
     public Transaction(BigDecimal amount, String bank, Instant timestamp) {
 
+        // Validate input parameters
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Amount must be greater than zero");
         }
-        if (bank == null || bank.isEmpty()) {
-            throw new IllegalArgumentException("Bank must not be null or empty");
+        if (bank == null || bank.isBlank()) {
+            throw new IllegalArgumentException("Bank must not be null or blank");
         }
 
         this.amount = amount;

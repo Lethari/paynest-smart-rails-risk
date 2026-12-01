@@ -1,14 +1,14 @@
 package rules;
 
-import domain.Transaction;
-import config.RoutingConfig;
-
 import java.util.Objects;
-import java.util.Set;
+
+import config.RoutingConfig;
+import domain.Transaction;
 
 
 public class BankSupportRule extends AbstractRoutingRule {
 
+    // This class implements a routing rule that checks if a transaction's bank is supported by any of the configured payment providers.
     private final RoutingConfig config;
 
     public BankSupportRule(int priority, RoutingConfig config) {
