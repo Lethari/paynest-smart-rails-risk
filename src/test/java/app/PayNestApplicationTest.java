@@ -125,7 +125,7 @@ class PayNestApplicationTest {
         assertTrue(checkout.contains("1) Cash on Delivery"));
         assertTrue(checkout.contains("Amount to be collected: R1,000.00"));
         assertTrue(checkout.contains(
-                "Order placed with Cash on Delivery; payment will be collected on delivery."));
+                "Order placed with Cash on Delivery. Payment will be collected on delivery."));
         assertFalse(checkout.contains("Payment successful via Cash on Delivery"));
     }
 

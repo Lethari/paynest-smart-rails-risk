@@ -2,9 +2,7 @@ package rules;
 
 import domain.Transaction;
 
-/**
- * Fallback when no primary rule matches (Capstone 3 — students define when this applies).
- */
+// This class represents a fallback routing rule that always matches any transaction.
 public class FallbackRule extends AbstractRoutingRule {
 
     public FallbackRule(int priority) {

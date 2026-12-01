@@ -107,12 +107,10 @@ public class DefaultRoutingEngine implements RoutingEngine {
     
         String preferredProviderId = getPreferredProviderId(transaction);
 
-PaymentProvider preferredProvider =
-        findProvider(preferredProviderId);
-
-if (preferredProvider != null && supportsBank(preferredProvider, transaction) && preferredProvider.isAvailable()) {
-
-    return new RouteDecision(
+        PaymentProvider preferredProvider = findProvider(preferredProviderId);
+        if (preferredProvider != null && supportsBank(preferredProvider, transaction) && preferredProvider.isAvailable()) {
+            
+            return new RouteDecision(
             preferredProvider,
             "Selected " + preferredProviderId
                     + " based on transaction amount and provider availability.",
@@ -125,16 +123,35 @@ if (preferredProvider != null && supportsBank(preferredProvider, transaction) &&
     );
 }
 
+    PaymentProvider alternativeProvider = findAlternativeProvider(transaction, preferredProviderId);
+    if (alternativeProvider != null) {
+        return new RouteDecision(
+                alternativeProvider,
+                "Preferred provider " +
+                " was unavailable or unsuitable. Selected alternative " +
+                alternativeProvider.getProviderId() + ".",
+                List.of(
+                        "BANK_SUPPORT",
+                        "AMOUNT_ROUTING",
+                        "PROVIDER_AVAILABILITY",
+                        "FALLBACK_RULE"
+                ),
+                true
+        );
+    }
+
 return new RouteDecision(
         null,
-        "Preferred provider " + preferredProviderId
-                + " is unavailable or does not support the bank.",
+        "No available provider is currently able to process transactions for bank " +
+        transaction.getBank() + ".",
         List.of(
                 "BANK_SUPPORT",
                 "AMOUNT_ROUTING",
-                "PROVIDER_AVAILABILITY"
+                "PROVIDER_AVAILABILITY",
+                "ALTERNATIVE_PROVIDER"
         ),
         false
 );
 }
+
 }

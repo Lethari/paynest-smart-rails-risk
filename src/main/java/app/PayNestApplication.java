@@ -4,20 +4,49 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Scanner;
 
+import config.RoutingConfig;
 import domain.Customer;
 import domain.Order;
+import domain.Transaction;
 import payment.PaymentMethod;
+import providers.PaymentProvider;
+import providers.ProviderA;
+import providers.ProviderB;
+import routing.DefaultRoutingEngine;
+import routing.RouteDecision;
+import rules.AmountRoutingRule;
+import rules.BankSupportRule;
+import rules.FallbackRule;
+import rules.RoutingRule;
 import service.OrderService;
 import service.PaymentMethodFactory;
 import service.PaymentProcessor;
 import service.ProductCatalog;
 import summary.ReceiptPrinter;
 
+
 public class PayNestApplication {
     public PayNestApplication() {
     }
 
     public static void main(String[] args) {
+        // Initialize routing engine with rules and providers
+        RoutingConfig config = new RoutingConfig();
+        List<RoutingRule> rules = List.of(
+            new BankSupportRule(1, config),
+            new AmountRoutingRule(2, config),
+            new FallbackRule(99)
+
+        );
+
+        // Initialize payment providers
+        List<PaymentProvider>providers = List.of(new ProviderA(), new ProviderB());
+        DefaultRoutingEngine routingEngine = new DefaultRoutingEngine(rules,providers, config);
+        Transaction transaction = new Transaction(new BigDecimal("800.00"), "FNB", java.time.Instant.now());
+        RouteDecision decision = routingEngine.route(transaction);
+        System.out.println(decision.getReason());
+
+        // Simulate order creation and checkout process
         OrderService orderService = new OrderService();
         ProductCatalog productCatalog = new ProductCatalog();
         Customer customer = new Customer(101, "Lethabo", "lethabo@email.com");
@@ -29,6 +58,7 @@ public class PayNestApplication {
         runCheckout(new Scanner(System.in), order, availableMethods);
     }
 
+    // Method handles the checkout process, prompting the user to select a payment method and processing the payment.
     static void runCheckout(Scanner input, Order order, List<PaymentMethod> availableMethods) {
         PaymentProcessor paymentProcessor = new PaymentProcessor();
         ReceiptPrinter printer = new ReceiptPrinter();
