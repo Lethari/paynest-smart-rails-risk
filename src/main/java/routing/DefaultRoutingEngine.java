@@ -1,6 +1,5 @@
 package routing;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -10,8 +9,10 @@ import java.util.Set;
 import config.RoutingConfig;
 import domain.Transaction;
 import providers.PaymentProvider;
+import rules.AmountRoutingRule;
+import rules.BankSupportRule;
+import rules.FallbackRule;
 import rules.RoutingRule;
-
 
 public class DefaultRoutingEngine implements RoutingEngine {
 
@@ -41,16 +42,17 @@ public class DefaultRoutingEngine implements RoutingEngine {
     // This method determines the preferred provider based on the transaction amount and configured thresholds.
     private String getPreferredProviderId(Transaction transaction) {
 
-        BigDecimal lowAmountThreshold = config.getThresholds().get(RoutingConfig.LOW_AMOUNTS);
+    AmountRoutingRule amountRule = rules.stream()
+                .filter(AmountRoutingRule.class::isInstance)
+                .map(AmountRoutingRule.class::cast)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Amount routing rule is not configured"));
 
-        if (lowAmountThreshold == null) {
-            throw new IllegalStateException("Low amount threshold is not configured");
-        }
-        if (transaction.getAmount().compareTo(lowAmountThreshold) <= 0) {
-            return RoutingConfig.PROVIDER_A;
-        }
-            return RoutingConfig.PROVIDER_B;
-    }
+                if (amountRule.matches(transaction)) {
+                    return RoutingConfig.PROVIDER_A;
+                }
+                    return RoutingConfig.PROVIDER_B;
+            }
 
     // This method finds a provider by its ID from the list of available providers.
     private PaymentProvider findProvider(String providerId) {
@@ -94,16 +96,21 @@ public class DefaultRoutingEngine implements RoutingEngine {
                     false);
         }
 
-        boolean bankSupported = providers.stream()
-                .anyMatch(provider -> supportsBank(provider, transaction));
+        BankSupportRule bankRule = rules.stream()
+                .filter(BankSupportRule.class::isInstance)
+                .map(BankSupportRule.class::cast)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Bank support rule is not configured"));
 
-                if (!bankSupported) {
-                    return new RouteDecision(
-                            null,
-                            "Unsupported bank: " + transaction.getBank(),
-                            List.of("BANK_SUPPORT"),
-                            false);
-                }
+        boolean bankSupported = bankRule.matches(transaction);
+
+        if (!bankSupported) {
+            return new RouteDecision(
+                null,
+                "Unsupported bank: " + transaction.getBank(),
+                List.of("BANK_SUPPORT"),
+                false);
+        }
     
         String preferredProviderId = getPreferredProviderId(transaction);
 
@@ -123,8 +130,13 @@ public class DefaultRoutingEngine implements RoutingEngine {
     );
 }
 
+    boolean fallbackAllowed = rules.stream()
+                    .filter(FallbackRule.class::isInstance)
+                    .map(FallbackRule.class::cast)
+                    .anyMatch(rule -> rule.matches(transaction));
+
     PaymentProvider alternativeProvider = findAlternativeProvider(transaction, preferredProviderId);
-    if (alternativeProvider != null) {
+    if (fallbackAllowed && alternativeProvider != null) {
         return new RouteDecision(
                 alternativeProvider,
                 "Preferred provider " +
