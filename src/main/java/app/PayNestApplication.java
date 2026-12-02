@@ -3,6 +3,7 @@ package app;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Scanner;
+import java.time.Instant;
 
 import config.RoutingConfig;
 import domain.Customer;
@@ -42,7 +43,7 @@ public class PayNestApplication {
         // Initialize payment providers
         List<PaymentProvider>providers = List.of(new ProviderA(), new ProviderB());
         DefaultRoutingEngine routingEngine = new DefaultRoutingEngine(rules,providers, config);
-        Transaction transaction = new Transaction(new BigDecimal("800.00"), "FNB", java.time.Instant.now());
+        Transaction transaction = new Transaction(new BigDecimal("800.00"), "FNB","CUST-101", Instant.now());
         RouteDecision decision = routingEngine.route(transaction);
         System.out.println(decision.getReason());
 

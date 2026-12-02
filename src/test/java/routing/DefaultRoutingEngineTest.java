@@ -42,7 +42,7 @@ class DefaultRoutingEngineTest {
         );
 
         Transaction transaction = new Transaction(
-                new BigDecimal("500.00"), "FNB", Instant.now());
+                new BigDecimal("500.00"), "FNB", "CUST-101", Instant.now());
 
         // Act: ask the routing engine to make a decision
         RouteDecision decision = engine.route(transaction);
@@ -80,7 +80,7 @@ class DefaultRoutingEngineTest {
             );
 
             Transaction transaction = new Transaction (
-                new BigDecimal("500.00"), "Capitec", Instant.now());
+                new BigDecimal("500.00"), "Capitec", "CUST-101", Instant.now());
 
             RouteDecision decision = engine.route(transaction);
             assertNotNull(decision.getSelectedProvider());
@@ -109,7 +109,7 @@ class DefaultRoutingEngineTest {
     );
 
         Transaction transaction = new Transaction(
-            new BigDecimal("500.00"), "UNKNOWN_BANK", Instant.now());
+            new BigDecimal("500.00"), "UNKNOWN_BANK", "CUST-101", Instant.now());
 
         RouteDecision decision = engine.route(transaction);
         assertNull(decision.getSelectedProvider());
