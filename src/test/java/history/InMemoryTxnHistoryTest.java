@@ -17,10 +17,10 @@ public class InMemoryTxnHistoryTest {
         Instant now = Instant.parse("2026-12-03T10:00:00Z");
 
         Transaction first = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", now);
+            "TXN-001", new BigDecimal("500.00"), "FNB", "CUST-101", now);
         
         Transaction second = new Transaction(
-            new BigDecimal("500.00"), "ABSA", "CUST-202", now);
+            "TXN-002", new BigDecimal("500.00"), "ABSA", "CUST-202", now);
 
         history.addTransaction(first);
         history.addTransaction(second);
@@ -38,7 +38,7 @@ public class InMemoryTxnHistoryTest {
         Instant now = Instant.parse("2026-12-03T10:00:00Z");
 
         Transaction oldTransaction = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", now.minusSeconds(300));
+            "TXN-003", new BigDecimal("500.00"), "FNB", "CUST-101", now.minusSeconds(300));
 
         history.addTransaction(oldTransaction);
 
@@ -54,7 +54,7 @@ public class InMemoryTxnHistoryTest {
         Instant now = Instant.parse("2026-12-03T10:00:00Z");
 
         Transaction recentTransaction = new Transaction(
-            new BigDecimal("800.00"), "FNB", "CUST-101", now.minusSeconds(60));
+            "TXN-004", new BigDecimal("800.00"), "FNB", "CUST-101", now.minusSeconds(60));
 
         history.addTransaction(recentTransaction);
 

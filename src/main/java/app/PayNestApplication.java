@@ -8,6 +8,7 @@ import java.util.Scanner;
 import config.ApplicationConfig;
 import config.RiskConfig;
 import config.RoutingConfig;
+import routing.DecisionLogger;
 import domain.Customer;
 import domain.Order;
 import domain.Transaction;
@@ -44,6 +45,7 @@ public class PayNestApplication {
 
         TransactionHistoryProvider historyProvider = new InMemoryTxnHistory();
         BasicRiskEvaluator riskEvaluator = new BasicRiskEvaluator(historyProvider, riskConfig);
+        DecisionLogger decisionLogger = new DecisionLogger();
 
         List<RoutingRule> rules = List.of(
             new BankSupportRule(1, config),
@@ -54,8 +56,13 @@ public class PayNestApplication {
 
         // Initialize payment providers
         List<PaymentProvider>providers = List.of(new ProviderA(), new ProviderB());
-        DefaultRoutingEngine routingEngine = new DefaultRoutingEngine(rules,providers, config);
-        Transaction transaction = new Transaction(new BigDecimal("800.00"), "FNB","CUST-101", Instant.now());
+        DefaultRoutingEngine routingEngine = new DefaultRoutingEngine(
+            rules,
+            providers,
+            config,
+            decisionLogger
+        );
+        Transaction transaction = new Transaction("TXN-001", new BigDecimal("800.00"), "FNB","CUST-101", Instant.now());
         RouteDecision decision = routingEngine.route(transaction);
 
         System.out.println("Route decision: " + decision.getReason());
@@ -68,8 +75,6 @@ public class PayNestApplication {
                             decision.isFallbackUsed());
 
         RiskLevel riskLevel = riskEvaluator.evaluate(transaction);
-        historyProvider.addTransaction(transaction);
-        System.out.println("Risk level: " + riskLevel);
 
         System.out.println("Risk level: " + riskLevel);
 

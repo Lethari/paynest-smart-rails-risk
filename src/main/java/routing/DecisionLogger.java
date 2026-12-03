@@ -1,12 +1,26 @@
 package routing;
 
-/**
- * Minimal audit hook for routing decisions (Capstone 3 — replace with structured logging).
- */
+
 public class DecisionLogger {
 
+    /**
+     * Logs the details of a routing decision for audit purposes.
+     */
     public void log(RouteDecision decision) {
-        System.out.println("[RouteDecision] reason=" + decision.getReason()
-                + " fallback=" + decision.isFallbackUsed());
+        if (decision == null) {
+            throw new IllegalArgumentException("Route decision cannot be null.");
+        }
+
+        String providerId = decision.getSelectedProvider() == null
+                            ?
+                            "NO_PROVIDER_SELECTED"
+                            :
+                            decision.getSelectedProvider().getProviderId();
+        System.out.println("[ROUTING AUDIT]"
+                            + " provider=" + providerId
+                            + " reason=" + decision.getReason()
+                            + " appliedRules=" + decision.getAppliedRules()
+                            + " fallback=" + decision.isFallbackUsed()
+        );
     }
 }

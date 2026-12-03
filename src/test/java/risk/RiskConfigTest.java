@@ -31,16 +31,16 @@ public class RiskConfigTest {
         BasicRiskEvaluator evaluator = new BasicRiskEvaluator(new InMemoryTxnHistory(), riskConfig);
 
         Transaction first = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-201", Instant.parse("2026-12-03T10:00:00Z"));
+            "TXN-020", new BigDecimal("500.00"), "FNB", "CUST-201", Instant.parse("2026-12-03T10:00:00Z"));
         
         Transaction second = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-201", Instant.parse("2026-12-03T10:01:00Z"));
+            "TXN-021", new BigDecimal("500.00"), "FNB", "CUST-201", Instant.parse("2026-12-03T10:01:00Z"));
         
         Transaction third = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-201", Instant.parse("2026-12-03T10:02:00Z"));
+            "TXN-022", new BigDecimal("500.00"), "FNB", "CUST-201", Instant.parse("2026-12-03T10:02:00Z"));
 
         Transaction fourth = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-201", Instant.parse("2026-12-03T10:04:00Z"));
+            "TXN-023", new BigDecimal("500.00"), "FNB", "CUST-201", Instant.parse("2026-12-03T10:04:00Z"));
 
         assertEquals(RiskLevel.LOW, evaluator.evaluate(first));
         assertEquals(RiskLevel.LOW, evaluator.evaluate(second));

@@ -15,6 +15,13 @@ public class InMemoryTxnHistory implements TransactionHistoryProvider {
                 throw new IllegalArgumentException("Transaction cannot be null.");
         }
 
+        boolean alreadyExists = transactions.stream()
+                .anyMatch(existing -> existing.getTransactionReference().equals(transaction.getTransactionReference()));
+        if (alreadyExists) {
+                throw new IllegalArgumentException("Transaction reference already exists: " +
+                        transaction.getTransactionReference());
+        }
+
         transactions.add(transaction);
 }
 

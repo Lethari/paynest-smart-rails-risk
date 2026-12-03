@@ -42,11 +42,12 @@ class DefaultRoutingEngineTest {
         DefaultRoutingEngine engine = new DefaultRoutingEngine(
                 rules,
                 List.of(providerA, providerB),
-                config
+                config,
+                new DecisionLogger()
         );
 
         Transaction transaction = new Transaction(
-                new BigDecimal("500.00"), "FNB", "CUST-101", Instant.now());
+                "TXN-001", new BigDecimal("500.00"), "FNB", "CUST-101", Instant.now());
 
         // Act: ask the routing engine to make a decision
         RouteDecision decision = engine.route(transaction);
@@ -77,10 +78,10 @@ class DefaultRoutingEngineTest {
 
         DefaultRoutingEngine engine = new DefaultRoutingEngine(
                     rules,
-                    List.of(providerA, providerB), config);
+                    List.of(providerA, providerB), config, new DecisionLogger());
 
         Transaction transaction = new Transaction (
-                new BigDecimal("2500.00"), "CAPITEC", "CUST-101", Instant.now());
+                "TXN-002", new BigDecimal("2500.00"), "CAPITEC", "CUST-101", Instant.now());
 
         RouteDecision decision = engine.route(transaction);
 
@@ -111,11 +112,12 @@ class DefaultRoutingEngineTest {
             DefaultRoutingEngine engine = new DefaultRoutingEngine(
                 rules,
                 List.of(providerA, providerB),
-                config
+                config,
+                new DecisionLogger()
             );
 
             Transaction transaction = new Transaction (
-                new BigDecimal("500.00"), "Capitec", "CUST-101", Instant.now());
+                "TXN-003", new BigDecimal("500.00"), "Capitec", "CUST-101", Instant.now());
 
             RouteDecision decision = engine.route(transaction);
             assertNotNull(decision.getSelectedProvider());
@@ -140,11 +142,12 @@ class DefaultRoutingEngineTest {
         DefaultRoutingEngine engine = new DefaultRoutingEngine(
             rules,
             List.of(providerA, providerB),
-            config
+            config,
+            new DecisionLogger()
     );
 
         Transaction transaction = new Transaction(
-            new BigDecimal("500.00"), "UNKNOWN_BANK", "CUST-101", Instant.now());
+            "TXN-004", new BigDecimal("500.00"), "UNKNOWN_BANK", "CUST-101", Instant.now());
 
         RouteDecision decision = engine.route(transaction);
         assertNull(decision.getSelectedProvider());

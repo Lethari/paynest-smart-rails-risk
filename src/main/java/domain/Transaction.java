@@ -11,12 +11,13 @@ public class Transaction {
     private final String bank;
     private final Instant timestamp;
     private final String customerId;
+    private final String transactionReference;
 
-    public Transaction(BigDecimal amount, String bank,String customerId, Instant timestamp) {
+    public Transaction(String transactionReference, BigDecimal amount, String bank, String customerId, Instant timestamp) {
 
         // Validate input parameters
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Amount must be greater than zero");
+        if (transactionReference == null || transactionReference.isBlank()) {
+            throw new IllegalArgumentException("Transaction reference must not be null or blank");
         }
         if (bank == null || bank.isBlank()) {
             throw new IllegalArgumentException("Bank must not be null or blank");
@@ -25,6 +26,7 @@ public class Transaction {
             throw new IllegalArgumentException("Customer ID must not be null or blank");
         }
 
+        this.transactionReference = transactionReference.trim();
         this.amount = amount;
         this.bank = bank.trim();
         this.customerId = customerId.trim();
@@ -33,6 +35,10 @@ public class Transaction {
 
     public BigDecimal getAmount() {
         return amount;
+    }
+
+    public String getTransactionReference() {
+        return transactionReference;
     }
 
     public String getBank() {

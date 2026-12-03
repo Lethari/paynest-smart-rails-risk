@@ -30,7 +30,7 @@ public class BasicRiskEvaluatorTest {
 
     @Test
     void shouldReturnLowRiskForSmallTransaction() {
-        Transaction transaction = new Transaction( new BigDecimal("500.00"), "FNB","CUST-101", Instant.now());
+        Transaction transaction = new Transaction("TXN-001", new BigDecimal("500.00"), "FNB","CUST-101", Instant.now());
         RiskLevel result = evaluator.evaluate(transaction);
         assertEquals(RiskLevel.LOW,result);
     }
@@ -38,7 +38,7 @@ public class BasicRiskEvaluatorTest {
     //test at boundary
     @Test
     void shouldReturnLowRiskForAmountEqualToOneThousand() {
-        Transaction transaction = new Transaction(new BigDecimal("1000.00"), "FNB", "CUST-101", Instant.now());
+        Transaction transaction = new Transaction("TXN-002", new BigDecimal("1000.00"), "FNB", "CUST-101", Instant.now());
         RiskLevel result = evaluator.evaluate(transaction);
         assertEquals(RiskLevel.LOW,result);
     }
@@ -46,14 +46,14 @@ public class BasicRiskEvaluatorTest {
     //test upper medium boundary
     @Test
     void shouldReturnMediumRiskForTransactionAboveOneThousand() {
-        Transaction transaction = new Transaction(new BigDecimal("5000.00"), "FNB", "CUST-101", Instant.now());
+        Transaction transaction = new Transaction("TXN-004", new BigDecimal("5000.00"), "FNB", "CUST-101", Instant.now());
         RiskLevel result = evaluator.evaluate(transaction);
         assertEquals(RiskLevel.MEDIUM,result);
     }
 
     @Test
     void shouldReturnMediumRiskForAmountEqualToTenThousand() {
-        Transaction transaction = new Transaction(new BigDecimal("10000.00"), "FNB", "CUST-101", Instant.now());
+        Transaction transaction = new Transaction("TXN-005", new BigDecimal("10000.00"), "FNB", "CUST-101", Instant.now());
         RiskLevel result = evaluator.evaluate(transaction);
         assertEquals(RiskLevel.MEDIUM,result);
     }
@@ -61,7 +61,7 @@ public class BasicRiskEvaluatorTest {
     //Higher value transaction
     @Test
     void shouldReturnHighRiskForTransactionAboveTenThousand() {
-        Transaction transaction = new Transaction(new BigDecimal("15000.00"), "FNB", "CUST-101", Instant.now());
+        Transaction transaction = new Transaction("TXN-006", new BigDecimal("15000.00"), "FNB", "CUST-101", Instant.now());
         RiskLevel result = evaluator.evaluate(transaction);
         assertEquals(RiskLevel.HIGH,result);
     }
@@ -69,7 +69,7 @@ public class BasicRiskEvaluatorTest {
     //test immediately above boundary
     @Test
     void shouldReturnHighRiskForAmountAboveTenThousand() {
-        Transaction transaction = new Transaction(new BigDecimal("10000.01"), "FNB", "CUST-101", Instant.now());
+        Transaction transaction = new Transaction("TXN-007", new BigDecimal("10000.01"), "FNB", "CUST-101", Instant.now());
         RiskLevel result = evaluator.evaluate(transaction);
         assertEquals(RiskLevel.HIGH,result);
     }
@@ -81,10 +81,10 @@ public class BasicRiskEvaluatorTest {
         Instant secondTime = Instant.parse("2026-12-02T10:01:00Z");
 
         Transaction firstTransaction = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", firstTime);
+            "TXN-008", new BigDecimal("500.00"), "FNB", "CUST-101", firstTime);
 
         Transaction secondTransaction = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", secondTime);
+            "TXN-009", new BigDecimal("500.00"), "FNB", "CUST-101", secondTime);
 
         evaluator.evaluate(firstTransaction);
 
@@ -101,13 +101,13 @@ void shouldReturnHighRiskForThreeTransactionsWithinTwoMinutes() {
     Instant thirdTime = Instant.parse("2026-12-02T10:02:00Z");
 
     Transaction firstTransaction = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", firstTime);
+            "TXN-010", new BigDecimal("500.00"), "FNB", "CUST-101", firstTime);
 
     Transaction secondTransaction = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", secondTime);
+            "TXN-011", new BigDecimal("500.00"), "FNB", "CUST-101", secondTime);
 
     Transaction thirdTransaction = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", thirdTime);
+            "TXN-012", new BigDecimal("500.00"), "FNB", "CUST-101", thirdTime);
 
     evaluator.evaluate(firstTransaction);
     evaluator.evaluate(secondTransaction);
@@ -125,13 +125,13 @@ void shouldNotTriggerHighRiskForTransactionsOutsideTwoMinuteWindow() {
     Instant thirdTime = Instant.parse("2026-12-02T10:03:00Z");
 
     Transaction firstTransaction = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", firstTime);
+            "TXN-013", new BigDecimal("500.00"), "FNB", "CUST-101", firstTime);
 
     Transaction secondTransaction = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", secondTime);
+            "TXN-014", new BigDecimal("500.00"), "FNB", "CUST-101", secondTime);
 
     Transaction thirdTransaction = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-101", thirdTime);
+            "TXN-015", new BigDecimal("500.00"), "FNB", "CUST-101", thirdTime);
 
     evaluator.evaluate(firstTransaction);
     evaluator.evaluate(secondTransaction);
@@ -149,16 +149,27 @@ void shouldEvaluateTransactionFrequencySeparatelyForEachCustomer() {
     Instant thirdTime = Instant.parse("2026-12-03T10:02:00Z");
 
     Transaction customerAFirst = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-A", firstTime);
+            "TXN-016", new BigDecimal("500.00"), "FNB", "CUST-A", firstTime);
     
     Transaction customerASecond = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-A", secondTime);
+            "TXN-017", new BigDecimal("500.00"), "FNB", "CUST-A", secondTime);
+
+    Transaction customerAThird = new Transaction(
+            "TXN-018", new BigDecimal("500.00"), "FNB", "CUST-A", thirdTime);
     
     Transaction customerB = new Transaction(
-            new BigDecimal("500.00"), "FNB", "CUST-B", thirdTime);
+            "TXN-019", new BigDecimal("500.00"), "FNB", "CUST-B", thirdTime);
     
     evaluator.evaluate(customerAFirst);
+
+    RiskLevel secondResult =
     evaluator.evaluate(customerASecond);
+
+    RiskLevel thirdResult =
+    evaluator.evaluate(customerAThird);
+
+    assertEquals(RiskLevel.LOW, secondResult);
+    assertEquals(RiskLevel.HIGH, thirdResult);
 
     RiskLevel result = evaluator.evaluate(customerB);
 
