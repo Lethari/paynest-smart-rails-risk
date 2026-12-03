@@ -42,16 +42,24 @@ public class DefaultRoutingEngine implements RoutingEngine {
     // This method determines the preferred provider based on the transaction amount and configured thresholds.
     private String getPreferredProviderId(Transaction transaction) {
 
-    AmountRoutingRule amountRule = rules.stream()
+            AmountRoutingRule amountRule = rules.stream()
                 .filter(AmountRoutingRule.class::isInstance)
                 .map(AmountRoutingRule.class::cast)
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Amount routing rule is not configured"));
 
-                if (amountRule.matches(transaction)) {
-                    return RoutingConfig.PROVIDER_A;
+            String amountCategory = amountRule.matches(transaction)
+                ?
+            RoutingConfig.LOW_AMOUNTS
+                :
+            RoutingConfig.OTHER_AMOUNTS;
+
+            String providerId = config.getAmountProviderMapping().get(amountCategory);
+
+                if (providerId == null) {
+                    throw new IllegalStateException("No provider configured for amount category: " + amountCategory);
                 }
-                    return RoutingConfig.PROVIDER_B;
+                return providerId;
             }
 
     // This method finds a provider by its ID from the list of available providers.

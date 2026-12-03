@@ -1,8 +1,18 @@
 package routing;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
 import config.RoutingConfig;
 import domain.Transaction;
-import org.junit.jupiter.api.Test;
 import providers.PaymentProvider;
 import providers.ProviderA;
 import providers.ProviderB;
@@ -10,12 +20,6 @@ import rules.AmountRoutingRule;
 import rules.BankSupportRule;
 import rules.FallbackRule;
 import rules.RoutingRule;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 
 class DefaultRoutingEngineTest {
@@ -51,6 +55,37 @@ class DefaultRoutingEngineTest {
         assertNotNull(decision.getSelectedProvider());
         assertEquals("PROVIDER_A",
                 decision.getSelectedProvider().getProviderId());
+        assertFalse(decision.isFallbackUsed());
+    }
+
+    @Test
+    void shouldSelectProviderBForOtherAmountCapitecTransaction() {
+        
+        RoutingConfig config = new RoutingConfig();
+
+        ProviderA providerA = new ProviderA();
+        ProviderB providerB = new ProviderB();
+
+        //Make Provider B available for test
+        providerB.setAvailable(true);
+
+        List<RoutingRule> rules =
+                List.of(
+                    new BankSupportRule(1, config),
+                    new AmountRoutingRule(2, config),
+                    new FallbackRule(99));
+
+        DefaultRoutingEngine engine = new DefaultRoutingEngine(
+                    rules,
+                    List.of(providerA, providerB), config);
+
+        Transaction transaction = new Transaction (
+                new BigDecimal("2500.00"), "CAPITEC", "CUST-101", Instant.now());
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertNotNull(decision.getSelectedProvider());
+        assertEquals("PROVIDER_B", decision.getSelectedProvider().getProviderId());
         assertFalse(decision.isFallbackUsed());
     }
 

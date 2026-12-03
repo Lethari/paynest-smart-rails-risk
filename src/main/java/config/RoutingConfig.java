@@ -11,11 +11,13 @@ import java.util.Set;
 public class RoutingConfig {
 
     public static final String LOW_AMOUNTS = "LOW_AMOUNTS";
+    public static final String OTHER_AMOUNTS = "OTHER_AMOUNTS";
     public static final String PROVIDER_A = "PROVIDER_A";
     public static final String PROVIDER_B = "PROVIDER_B";
 
     private List<String> providerPriority;
     private Map<String, BigDecimal> thresholds;
+    private Map<String, String> amountProviderMapping;
     private Map<String, Set<String>> supportedBanks;
 
     public RoutingConfig() {
@@ -23,9 +25,12 @@ public class RoutingConfig {
         this.providerPriority.addAll(List.of(PROVIDER_A, PROVIDER_B));
         this.thresholds = new HashMap<>();
         this.supportedBanks = new HashMap<>();
+        this.amountProviderMapping = new HashMap<>();
         this.supportedBanks.put(PROVIDER_A,new HashSet<>(Set.of("FNB", "ABSA")));
         this.supportedBanks.put(PROVIDER_B,new HashSet<>(Set.of("STANDARD_BANK", "CAPITEC")));
         this.thresholds.put(LOW_AMOUNTS, new BigDecimal("1000.00"));
+        this.amountProviderMapping.put(LOW_AMOUNTS, PROVIDER_A);
+        this.amountProviderMapping.put(OTHER_AMOUNTS, PROVIDER_B);
     }
 
     // Getters and setters for the configuration properties
@@ -41,6 +46,10 @@ public class RoutingConfig {
 
     public Map<String, BigDecimal> getThresholds() {
         return thresholds;
+    }
+
+    public Map<String, String> getAmountProviderMapping() {
+        return amountProviderMapping;
     }
 
     public void setThresholds(Map<String, BigDecimal> thresholds) {

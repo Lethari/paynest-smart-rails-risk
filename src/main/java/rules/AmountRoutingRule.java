@@ -1,10 +1,10 @@
 package rules;
 
-import domain.Transaction;
-import config.RoutingConfig;
-
 import java.math.BigDecimal;
 import java.util.Objects;
+
+import config.RoutingConfig;
+import domain.Transaction;
 
 public class AmountRoutingRule extends AbstractRoutingRule {
 
@@ -21,7 +21,7 @@ public class AmountRoutingRule extends AbstractRoutingRule {
         
         Objects.requireNonNull(transaction, "Transaction cannot be null");
 
-        BigDecimal threshold = config.getThresholds().get("LOW_AMOUNTS");
+        BigDecimal threshold = config.getThresholds().get(RoutingConfig.LOW_AMOUNTS);
 
         if (threshold == null) {
             throw new IllegalStateException("Threshold for LOW_AMOUNTS is not configured");

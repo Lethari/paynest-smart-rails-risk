@@ -1,7 +1,6 @@
 package risk;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -14,9 +13,6 @@ public class BasicRiskEvaluator implements RiskEvaluator {
 
     private static final BigDecimal LOW_RISK_LIMIT = new BigDecimal("1000.00");
     private static final BigDecimal MEDIUM_RISK_LIMIT = new BigDecimal("10000.00");
-
-    private static final int TRANSACTION_LIMIT = 3;
-    private static final Duration TIME_WINDOW = Duration.ofMinutes(2);
 
     private final TransactionHistoryProvider historyProvider;
     private final RiskConfig riskConfig;
