@@ -1,18 +1,24 @@
 package app;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Scanner;
-import java.time.Instant;
 
+import config.ApplicationConfig;
+import config.RiskConfig;
 import config.RoutingConfig;
 import domain.Customer;
 import domain.Order;
 import domain.Transaction;
+import history.InMemoryTxnHistory;
+import history.TransactionHistoryProvider;
 import payment.PaymentMethod;
 import providers.PaymentProvider;
 import providers.ProviderA;
 import providers.ProviderB;
+import risk.BasicRiskEvaluator;
+import risk.RiskLevel;
 import routing.DefaultRoutingEngine;
 import routing.RouteDecision;
 import rules.AmountRoutingRule;
@@ -31,8 +37,14 @@ public class PayNestApplication {
     }
 
     public static void main(String[] args) {
-        // Initialize routing engine with rules and providers
-        RoutingConfig config = new RoutingConfig();
+
+        ApplicationConfig appConfig = new ApplicationConfig();
+        RoutingConfig config = appConfig.geRoutingConfig();
+        RiskConfig riskConfig = appConfig.getRiskConfig();
+
+        TransactionHistoryProvider historyProvider = new InMemoryTxnHistory();
+        BasicRiskEvaluator riskEvaluator = new BasicRiskEvaluator(historyProvider, riskConfig);
+
         List<RoutingRule> rules = List.of(
             new BankSupportRule(1, config),
             new AmountRoutingRule(2, config),
@@ -45,7 +57,21 @@ public class PayNestApplication {
         DefaultRoutingEngine routingEngine = new DefaultRoutingEngine(rules,providers, config);
         Transaction transaction = new Transaction(new BigDecimal("800.00"), "FNB","CUST-101", Instant.now());
         RouteDecision decision = routingEngine.route(transaction);
-        System.out.println(decision.getReason());
+
+        System.out.println("Route decision: " + decision.getReason());
+        
+        System.out.println("Selected provider: " +
+                            (decision.getSelectedProvider() == null ? "NONE" :
+                        decision.getSelectedProvider().getProviderId()));
+
+        System.out.println("Fallback used: " +
+                            decision.isFallbackUsed());
+
+        RiskLevel riskLevel = riskEvaluator.evaluate(transaction);
+        historyProvider.addTransaction(transaction);
+        System.out.println("Risk level: " + riskLevel);
+
+        System.out.println("Risk level: " + riskLevel);
 
         // Simulate order creation and checkout process
         OrderService orderService = new OrderService();

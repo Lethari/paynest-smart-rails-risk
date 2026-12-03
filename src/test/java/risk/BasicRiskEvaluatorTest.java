@@ -2,8 +2,8 @@ package risk;
 
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,12 +17,15 @@ import history.InMemoryTxnHistory;
 public class BasicRiskEvaluatorTest {
 
     private BasicRiskEvaluator evaluator;
+    private InMemoryTxnHistory historyProvider;
 
     @BeforeEach
     void setUp() {
         RiskConfig riskConfig = new RiskConfig(3, Duration.ofMinutes(2));
 
-        evaluator = new BasicRiskEvaluator(new InMemoryTxnHistory(), riskConfig);
+        historyProvider = new InMemoryTxnHistory();
+
+        evaluator = new BasicRiskEvaluator(historyProvider, riskConfig);
     }
 
     @Test
