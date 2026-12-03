@@ -3,11 +3,13 @@ package risk;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import config.RiskConfig;
 import domain.Transaction;
 import history.InMemoryTxnHistory;
 
@@ -18,7 +20,9 @@ public class BasicRiskEvaluatorTest {
 
     @BeforeEach
     void setUp() {
-        evaluator = new BasicRiskEvaluator(new InMemoryTxnHistory());
+        RiskConfig riskConfig = new RiskConfig(3, Duration.ofMinutes(2));
+
+        evaluator = new BasicRiskEvaluator(new InMemoryTxnHistory(), riskConfig);
     }
 
     @Test
@@ -110,7 +114,6 @@ void shouldReturnHighRiskForThreeTransactionsWithinTwoMinutes() {
     assertEquals(RiskLevel.HIGH, result);
 }
 
-
 @Test
 void shouldNotTriggerHighRiskForTransactionsOutsideTwoMinuteWindow() {
 
@@ -131,6 +134,30 @@ void shouldNotTriggerHighRiskForTransactionsOutsideTwoMinuteWindow() {
     evaluator.evaluate(secondTransaction);
 
     RiskLevel result = evaluator.evaluate(thirdTransaction);
+
+    assertEquals(RiskLevel.LOW, result);
+}
+
+@Test
+void shouldEvaluateTransactionFrequencySeparatelyForEachCustomer() {
+
+    Instant firstTime = Instant.parse("2026-12-03T10:00:00Z");
+    Instant secondTime = Instant.parse("2026-12-03T10:01:00Z");
+    Instant thirdTime = Instant.parse("2026-12-03T10:02:00Z");
+
+    Transaction customerAFirst = new Transaction(
+            new BigDecimal("500.00"), "FNB", "CUST-A", firstTime);
+    
+    Transaction customerASecond = new Transaction(
+            new BigDecimal("500.00"), "FNB", "CUST-A", secondTime);
+    
+    Transaction customerB = new Transaction(
+            new BigDecimal("500.00"), "FNB", "CUST-B", thirdTime);
+    
+    evaluator.evaluate(customerAFirst);
+    evaluator.evaluate(customerASecond);
+
+    RiskLevel result = evaluator.evaluate(customerB);
 
     assertEquals(RiskLevel.LOW, result);
 }

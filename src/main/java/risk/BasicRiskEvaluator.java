@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+import config.RiskConfig;
 import domain.Transaction;
 import history.TransactionHistoryProvider;
 
@@ -18,15 +19,17 @@ public class BasicRiskEvaluator implements RiskEvaluator {
     private static final Duration TIME_WINDOW = Duration.ofMinutes(2);
 
     private final TransactionHistoryProvider historyProvider;
+    private final RiskConfig riskConfig;
 
-    public BasicRiskEvaluator(TransactionHistoryProvider historyProvider) {
-    this.historyProvider = historyProvider;
+    public BasicRiskEvaluator(TransactionHistoryProvider historyProvider, RiskConfig riskConfig) {
+            this.historyProvider = historyProvider;
+            this.riskConfig = riskConfig;
 }
 
     private boolean hasHighTransactionFrequency(Transaction transaction) {
 
     Instant windowStart = transaction.getTimestamp()
-            .minus(TIME_WINDOW);
+                    .minus(riskConfig.getTimeWindow());
 
     List<Transaction> recentTransactions =
             historyProvider.findRecentTransactions(
@@ -35,7 +38,7 @@ public class BasicRiskEvaluator implements RiskEvaluator {
                     transaction.getTimestamp()
             );
 
-    return recentTransactions.size() >= TRANSACTION_LIMIT -1;
+    return recentTransactions.size() >= riskConfig.getTransactionLimit() -1;
 }
 
 @Override
