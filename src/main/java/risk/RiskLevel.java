@@ -1,8 +1,6 @@
 package risk;
 
-/**
- * Coarse risk classification for a transaction (Capstone 3 — students implement criteria).
- */
+// Enum representing different levels of risk
 public enum RiskLevel {
     LOW,
     MEDIUM,

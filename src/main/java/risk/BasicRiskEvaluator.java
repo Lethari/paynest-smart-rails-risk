@@ -32,16 +32,13 @@ public class BasicRiskEvaluator implements RiskEvaluator {
                     transaction.getTimestamp()
             );
 
+    // The current transaction is not in history yet, so only limit - 1 prior transactions are needed.
     return recentTransactions.size() >= riskConfig.getTransactionLimit() -1;
 }
 
 @Override
-        public RiskLevel evaluate(Object transactionObject) {
-            
-            if (!(transactionObject instanceof Transaction transaction)) {
-                throw new IllegalArgumentException("A valid transaction is required.");
-            }
-        
+    public RiskLevel evaluate(Transaction transaction) {
+
         // Check previous transactions before recording the current one
         boolean highFrequency = hasHighTransactionFrequency(transaction);
 

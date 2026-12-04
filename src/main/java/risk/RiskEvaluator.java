@@ -1,15 +1,15 @@
 package risk;
 
-/**
- * Evaluates risk for a transaction (Capstone 3 — students implement scoring).
- */
+import domain.Transaction;
+
+// Interface for evaluating the risk of a transaction
 public interface RiskEvaluator {
 
     /**
      * Evaluates the risk of a transaction.
      *
-     * @param transactionObject the transaction to evaluate (as Object for flexibility)
+     * @param transaction the transaction to evaluate
      * @return the risk level of the transaction
      */
-    RiskLevel evaluate(Object transactionObject);
+    RiskLevel evaluate(Transaction transaction);
 }
