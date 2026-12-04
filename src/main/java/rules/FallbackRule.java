@@ -1,8 +1,10 @@
 package rules;
 
+import java.util.Objects;
+
 import domain.Transaction;
 
-// This class represents a fallback routing rule that always matches any transaction.
+// represents a fallback routing rule that always matches any transaction.
 public class FallbackRule extends AbstractRoutingRule {
 
     public FallbackRule(int priority) {
@@ -11,7 +13,17 @@ public class FallbackRule extends AbstractRoutingRule {
 
     @Override
     public boolean matches(Transaction transaction) {
-        
+        Objects.requireNonNull(transaction, "Transaction cannot be null");
         return true; // Always matches as a fallback
+    }
+
+    @Override
+    public Type type() {
+        return Type.FALLBACK;
+    }
+
+    @Override
+    public String ruleId() {
+        return "FALLBACK";
     }
 }

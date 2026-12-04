@@ -3,6 +3,7 @@ package risk;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 import config.RiskConfig;
 import domain.Transaction;
@@ -11,16 +12,13 @@ import history.TransactionHistoryProvider;
 
 public class BasicRiskEvaluator implements RiskEvaluator {
 
-    private static final BigDecimal LOW_RISK_LIMIT = new BigDecimal("1000.00");
-    private static final BigDecimal MEDIUM_RISK_LIMIT = new BigDecimal("10000.00");
-
     private final TransactionHistoryProvider historyProvider;
     private final RiskConfig riskConfig;
 
     public BasicRiskEvaluator(TransactionHistoryProvider historyProvider, RiskConfig riskConfig) {
-            this.historyProvider = historyProvider;
-            this.riskConfig = riskConfig;
-}
+        this.historyProvider = Objects.requireNonNull(historyProvider, "Transaction history cannot be null");
+        this.riskConfig = Objects.requireNonNull(riskConfig, "Risk config cannot be null");
+    }
 
     private boolean hasHighTransactionFrequency(Transaction transaction) {
 
@@ -52,13 +50,13 @@ public class BasicRiskEvaluator implements RiskEvaluator {
 
         RiskLevel riskLevel;
 
-        if (amount.compareTo(MEDIUM_RISK_LIMIT) > 0) {
-        riskLevel = RiskLevel.HIGH;
-    } else if (amount.compareTo(LOW_RISK_LIMIT) > 0) {
-        riskLevel = RiskLevel.MEDIUM;
-    } else {
-        riskLevel = RiskLevel.LOW;
-    }
+        if (amount.compareTo(riskConfig.getMediumRiskLimit()) > 0) {
+            riskLevel = RiskLevel.HIGH;
+        } else if (amount.compareTo(riskConfig.getLowRiskLimit()) > 0) {
+            riskLevel = RiskLevel.MEDIUM;
+        } else {
+            riskLevel = RiskLevel.LOW;
+        }
 
     // High transaction frequency increases risk to HIGH
     if (highFrequency) {

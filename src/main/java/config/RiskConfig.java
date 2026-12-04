@@ -1,31 +1,46 @@
 package config;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.Objects;
 
-public class RiskConfig{
+public class RiskConfig {
 
     private final int transactionLimit;
     private final Duration timeWindow;
+    private final BigDecimal lowRiskLimit;
+    private final BigDecimal mediumRiskLimit;
 
-/**
-     * Constructs a RiskConfig with the specified transaction limit and time window.
-     *
-     * @param transactionLimit the maximum number of transactions allowed within the time window
-     * @param timeWindow the duration of the time window for evaluating transaction limits
-     * @throws IllegalArgumentException if transactionLimit is less than 1 or if timeWindow is null, zero, or negative
-     */
     public RiskConfig(int transactionLimit, Duration timeWindow) {
+        this(
+                transactionLimit,
+                timeWindow,
+                new BigDecimal("1000.00"),
+                new BigDecimal("10000.00"));
+    }
 
-        if(transactionLimit < 1) {
-            throw new IllegalArgumentException("Transaction limit must be atleast 1.");
+    public RiskConfig(
+            int transactionLimit,
+            Duration timeWindow,
+            BigDecimal lowRiskLimit,
+            BigDecimal mediumRiskLimit) {
+        if (transactionLimit < 1) {
+            throw new IllegalArgumentException("Transaction limit must be at least 1.");
         }
-
-        if(timeWindow == null || timeWindow.isZero() || timeWindow.isNegative()) {
+        if (timeWindow == null || timeWindow.isZero() || timeWindow.isNegative()) {
             throw new IllegalArgumentException("Time window must be positive.");
+        }
+        Objects.requireNonNull(lowRiskLimit, "Low risk limit cannot be null");
+        Objects.requireNonNull(mediumRiskLimit, "Medium risk limit cannot be null");
+        if (lowRiskLimit.signum() < 0 || mediumRiskLimit.compareTo(lowRiskLimit) <= 0) {
+            throw new IllegalArgumentException(
+                    "Risk limits must be non-negative and the medium limit must exceed the low limit.");
         }
 
         this.transactionLimit = transactionLimit;
         this.timeWindow = timeWindow;
+        this.lowRiskLimit = lowRiskLimit;
+        this.mediumRiskLimit = mediumRiskLimit;
     }
 
     public int getTransactionLimit() {
@@ -34,5 +49,13 @@ public class RiskConfig{
 
     public Duration getTimeWindow() {
         return timeWindow;
+    }
+
+    public BigDecimal getLowRiskLimit() {
+        return lowRiskLimit;
+    }
+
+    public BigDecimal getMediumRiskLimit() {
+        return mediumRiskLimit;
     }
 }

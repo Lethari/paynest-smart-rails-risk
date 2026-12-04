@@ -37,6 +37,11 @@ public class CashOnDelivery extends AbstractPaymentMethod {
     }
 
     @Override
+    public boolean requiresProcessorRouting() {
+        return false;
+    }
+
+    @Override
     public String getSuccessMessage() {
         return "Order placed with Cash on Delivery. Payment will be collected on delivery.";
     }

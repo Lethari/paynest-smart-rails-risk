@@ -102,6 +102,20 @@ classDiagram
 
 Successful Card, EFT, and Wallet transactions report that payment was received. Cash on Delivery instead confirms that the order was placed and the amount will be collected on delivery.
 
+## Processor routing and risk
+
+The customer still chooses a payment method (Card, EFT, or Wallet); processor selection is automatic and independent. At checkout, the application creates a bank-scoped `Transaction` from the actual order total, demo bank (`CAPITEC`), and customer ID. The routed payment processor scores and routes that attempt before calling the selected provider and payment method. A HIGH risk label is recorded and displayed for downstream review; it does not itself decline the payment. Cash on Delivery is not bank-scoped and bypasses processor routing.
+
+Routing proceeds in phases:
+
+1. `BANK_SUPPORT` rejects unsupported banks immediately; fallback is never considered for them.
+2. Matching provider-selection rules are considered by ascending priority. If priorities tie, rule IDs sort alphabetically. The first configured, bank-supporting, available provider wins.
+3. If no primary provider qualifies, matching fallback rules are evaluated by priority. A fallback provider is chosen from `RoutingConfig.providerPriority`; `fallbackUsed` is true only when one is selected.
+
+For example, an R800 FNB attempt selects Provider A via `AMOUNT_ROUTING` without fallback. An R2,500 CAPITEC attempt selects Provider B when available; if Provider B is unavailable, no provider can handle that bank under the default configuration, so the attempt is not processed. An R500 CAPITEC attempt uses Provider B as a fallback when it is available because the low-amount policy prefers Provider A, which does not support CAPITEC. The decision reason names that bank-support mismatch.
+
+`RiskConfig` controls LOW/MEDIUM/HIGH amount limits and the transaction-frequency window and count. Frequency is evaluated per customer before the current attempt is added to history. The demo enables Provider B explicitly; provider availability can be toggled to exercise fallback and no-route outcomes. Production code should obtain the bank identifier and provider availability from its payment instruction and operations configuration rather than the demo values.
+
 ## Project structure
 
 ```text
@@ -111,11 +125,19 @@ unified-payment-system/
 │   │   └── java/
 │   │       ├── app/
 │   │       │   └── PayNestApplication.java
+│   │       ├── config/
+│   │       │   ├── ApplicationConfig.java
+│   │       │   ├── RiskConfig.java
+│   │       │   └── RoutingConfig.java
 │   │       ├── domain/
 │   │       │   ├── Customer.java
 │   │       │   ├── Order.java
 │   │       │   ├── OrderItem.java
-│   │       │   └── Product.java
+│   │       │   ├── Product.java
+│   │       │   └── Transaction.java
+│   │       ├── history/
+│   │       │   ├── InMemoryTxnHistory.java
+│   │       │   └── TransactionHistoryProvider.java
 │   │       ├── money/
 │   │       │   └── RandFormatter.java
 │   │       ├── payment/
@@ -125,11 +147,27 @@ unified-payment-system/
 │   │       │   ├── EftPayment.java
 │   │       │   ├── PaymentMethod.java
 │   │       │   └── WalletPayment.java
+│   │       ├── providers/
+│   │       │   ├── PaymentProvider.java
+│   │       │   ├── ProviderA.java
+│   │       │   └── ProviderB.java
+│   │       ├── risk/
+│   │       │   ├── BasicRiskEvaluator.java
+│   │       │   └── RiskLevel.java
+│   │       ├── routing/
+│   │       │   ├── DefaultRoutingEngine.java
+│   │       │   ├── DecisionLogger.java
+│   │       │   └── RouteDecision.java
+│   │       ├── rules/
+│   │       │   ├── AmountRoutingRule.java
+│   │       │   ├── BankSupportRule.java
+│   │       │   └── FallbackRule.java
 │   │       ├── service/
 │   │       │   ├── OrderService.java
 │   │       │   ├── PaymentMethodFactory.java
 │   │       │   ├── PaymentProcessor.java
-│   │       │   └── ProductCatalog.java
+│   │       │   ├── ProductCatalog.java
+│   │       │   └── RoutedPaymentProcessor.java
 │   │       └── summary/
 │   │           └── ReceiptPrinter.java
 │   └── test/
@@ -137,9 +175,19 @@ unified-payment-system/
 │           ├── app/
 │           │   └── PayNestApplicationTest.java
 │           ├── domain/
-│           │   └── OrderTest.java
-│           └── payment/
-│               └── WalletPaymentTest.java
+│           │   ├── OrderTest.java
+│           │   └── TransactionTest.java
+│           ├── history/
+│           │   └── InMemoryTxnHistoryTest.java
+│           ├── payment/
+│           │   └── WalletPaymentTest.java
+│           ├── risk/
+│           │   ├── BasicRiskEvaluatorTest.java
+│           │   └── RiskConfigTest.java
+│           ├── routing/
+│           │   └── DefaultRoutingEngineTest.java
+│           └── service/
+│               └── RoutedPaymentProcessorTest.java
 ├── mvnw
 ├── mvnw.cmd
 ├── pom.xml
@@ -148,7 +196,7 @@ unified-payment-system/
 
 ## Tests
 
-The JUnit tests cover order calculations, shared amount validation, wallet balance checks and debits, payment failures, interactive selection and cancellation, and Cash on Delivery's amount eligibility.
+The JUnit tests cover checkout and payment behavior, transaction validation, configurable risk tiers and velocity, routing priority and fallback cases, and that checkout processing stops when no provider is eligible.
 
 ### Windows
 

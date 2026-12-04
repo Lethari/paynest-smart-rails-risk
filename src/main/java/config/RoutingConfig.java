@@ -52,6 +52,12 @@ public class RoutingConfig {
         return amountProviderMapping;
     }
 
+    public void setAmountProviderMapping(Map<String, String> amountProviderMapping) {
+        this.amountProviderMapping = amountProviderMapping == null
+                ? new HashMap<>()
+                : new HashMap<>(amountProviderMapping);
+    }
+
     public void setThresholds(Map<String, BigDecimal> thresholds) {
         this.thresholds = thresholds == null
                 ? new HashMap<>()

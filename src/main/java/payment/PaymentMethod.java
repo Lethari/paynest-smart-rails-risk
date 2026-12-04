@@ -32,4 +32,8 @@ public interface PaymentMethod {
     default String getSuccessMessage() {
         return "Payment successful via " + getPaymentType();
     }
+
+    default boolean requiresProcessorRouting() {
+        return true;
+    }
 }

@@ -31,4 +31,14 @@ public class BankSupportRule extends AbstractRoutingRule {
                 .filter(Objects::nonNull)
                 .anyMatch(supportedBank -> supportedBank.equalsIgnoreCase(bank)));
     }
+
+    @Override
+    public Type type() {
+        return Type.BANK_SUPPORT;
+    }
+
+    @Override
+    public String ruleId() {
+        return "BANK_SUPPORT";
+    }
 }

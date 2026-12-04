@@ -2,16 +2,15 @@ package routing;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import config.RoutingConfig;
 import domain.Transaction;
 import providers.PaymentProvider;
-import rules.AmountRoutingRule;
-import rules.BankSupportRule;
-import rules.FallbackRule;
 import rules.RoutingRule;
 
 public class DefaultRoutingEngine implements RoutingEngine {
@@ -21,165 +20,184 @@ public class DefaultRoutingEngine implements RoutingEngine {
     private final RoutingConfig config;
     private final DecisionLogger decisionLogger;
 
-    public DefaultRoutingEngine(List<RoutingRule> rules, List<PaymentProvider> providers, RoutingConfig config, DecisionLogger decisionLogger) {
-        this.rules = new ArrayList<>(rules);
-        this.rules.sort(Comparator.comparingInt(RoutingRule::priority));
-        this.providers = new ArrayList<>(providers);
+    public DefaultRoutingEngine(
+            List<RoutingRule> rules,
+            List<PaymentProvider> providers,
+            RoutingConfig config,
+            DecisionLogger decisionLogger) {
+        this.rules = new ArrayList<>(Objects.requireNonNull(rules, "Rules cannot be null"));
+        this.providers = new ArrayList<>(Objects.requireNonNull(providers, "Providers cannot be null"));
         this.config = Objects.requireNonNull(config, "RoutingConfig cannot be null");
         this.decisionLogger = Objects.requireNonNull(decisionLogger, "DecisionLogger cannot be null");
+
+        Set<String> ruleIds = new HashSet<>();
+        for (RoutingRule rule : this.rules) {
+            Objects.requireNonNull(rule, "Routing rule cannot be null");
+            String ruleId = Objects.requireNonNull(rule.ruleId(), "Routing rule ID cannot be null");
+            if (ruleId.isBlank()) {
+                throw new IllegalArgumentException("Routing rule ID cannot be blank");
+            }
+            if (!ruleIds.add(ruleId)) {
+                throw new IllegalArgumentException("Duplicate routing rule ID: " + ruleId);
+            }
+        }
+        Set<String> providerIds = new HashSet<>();
+        for (PaymentProvider provider : this.providers) {
+            Objects.requireNonNull(provider, "Payment provider cannot be null");
+            String providerId = Objects.requireNonNull(provider.getProviderId(), "Provider ID cannot be null");
+            if (providerId.isBlank()) {
+                throw new IllegalArgumentException("Provider ID cannot be blank");
+            }
+            if (!providerIds.add(providerId)) {
+                throw new IllegalArgumentException("Duplicate provider ID: " + providerId);
+            }
+        }
+        if (this.rules.stream().filter(rule -> rule.type() == RoutingRule.Type.BANK_SUPPORT).count() != 1) {
+            throw new IllegalArgumentException("Exactly one bank support rule must be configured");
+        }
+
+        this.rules.sort(Comparator.comparingInt(RoutingRule::priority).thenComparing(RoutingRule::ruleId));
     }
 
-    // This method checks if a given payment provider supports the bank associated with the transaction.
     private boolean supportsBank(PaymentProvider provider, Transaction transaction) {
-
         if (provider == null || transaction == null) {
             return false;
         }
 
         Set<String> supportedBanks = config.getSupportedBanks().get(provider.getProviderId());
         return supportedBanks != null && supportedBanks.stream()
-                .anyMatch(bank -> bank != null && bank.equalsIgnoreCase(transaction.getBank()));
+                .filter(Objects::nonNull)
+                .anyMatch(bank -> bank.equalsIgnoreCase(transaction.getBank()));
     }
 
-    // This method determines the preferred provider based on the transaction amount and configured thresholds.
-    private String getPreferredProviderId(Transaction transaction) {
-
-            AmountRoutingRule amountRule = rules.stream()
-                .filter(AmountRoutingRule.class::isInstance)
-                .map(AmountRoutingRule.class::cast)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Amount routing rule is not configured"));
-
-            String amountCategory = amountRule.matches(transaction)
-                ?
-            RoutingConfig.LOW_AMOUNTS
-                :
-            RoutingConfig.OTHER_AMOUNTS;
-
-            String providerId = config.getAmountProviderMapping().get(amountCategory);
-
-                if (providerId == null) {
-                    throw new IllegalStateException("No provider configured for amount category: " + amountCategory);
-                }
-                return providerId;
-            }
-
-    // This method finds a provider by its ID from the list of available providers.
     private PaymentProvider findProvider(String providerId) {
-
         if (providerId == null) {
             return null;
         }
-
-        return providers.stream().filter(provider -> providerId.equals(provider.getProviderId()))
+        return providers.stream()
+                .filter(provider -> providerId.equals(provider.getProviderId()))
                 .findFirst()
                 .orElse(null);
     }
 
-    // This method finds an alternative provider if the preferred provider is unavailable or does not support the bank.
-    private PaymentProvider findAlternativeProvider(Transaction transaction, String preferredProviderId) {
+    private PaymentProvider findAlternativeProvider(Transaction transaction, Set<String> primaryProviderIds) {
+        for (String providerId : config.getProviderPriority()) {
+            if (providerId == null || primaryProviderIds.contains(providerId)) {
+                continue;
+            }
 
-    for (String providerId : config.getProviderPriority()) {
-
-        if (providerId.equals(preferredProviderId)) {
-            continue;
+            PaymentProvider provider = findProvider(providerId);
+            if (provider != null && supportsBank(provider, transaction) && provider.isAvailable()) {
+                return provider;
+            }
         }
-
-        PaymentProvider provider = findProvider(providerId);
-
-        if (provider != null && supportsBank(provider, transaction) && provider.isAvailable()) {
-            return provider;
-        }
+        return null;
     }
 
-    return null;
-}
-
-    @Override
-    public RouteDecision route(Transaction transaction) {
-
-        if (transaction == null) {
-            return new RouteDecision(
-                    null,
-                    "Transaction cannot be null",
-                    List.of("INPUT_VALIDATION"),
-                    false);
-        }
-
-        BankSupportRule bankRule = rules.stream()
-                .filter(BankSupportRule.class::isInstance)
-                .map(BankSupportRule.class::cast)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Bank support rule is not configured"));
-
-        boolean bankSupported = bankRule.matches(transaction);
-
-        if (!bankSupported) {
-            RouteDecision decision = new RouteDecision(
-                    null,
-                    "Unsupported bank: " + transaction.getBank(),
-                    List.of("BANK_SUPPORT"),
-                    false);
-
-            decisionLogger.log(decision);
-            return decision;
-        }
-    
-        String preferredProviderId = getPreferredProviderId(transaction);
-
-        PaymentProvider preferredProvider = findProvider(preferredProviderId);
-        if (preferredProvider != null && supportsBank(preferredProvider, transaction) && preferredProvider.isAvailable()) {
-            
-            RouteDecision decision = new RouteDecision(
-                preferredProvider,
-                "Selected " + preferredProviderId + " based on transaction amount and provider availability.",
-                List.of(
-                    "BANK_SUPPORT",
-                    "AMOUNT_ROUTING",
-                    "PROVIDER_AVAILABILITY"
-                ),
-                false
-            );
-            decisionLogger.log(decision);
-            return decision;
-        }
-
-    boolean fallbackAllowed = rules.stream()
-                    .filter(FallbackRule.class::isInstance)
-                    .map(FallbackRule.class::cast)
-                    .anyMatch(rule -> rule.matches(transaction));
-
-    PaymentProvider alternativeProvider = findAlternativeProvider(transaction, preferredProviderId);
-    if (fallbackAllowed && alternativeProvider != null) {
-        RouteDecision decision = new RouteDecision(
-                alternativeProvider,
-                "Preferred provider was unavailable or unstable. Selected alternative "
-                + alternativeProvider.getProviderId() + ".",
-                List.of(
-                    "BANK_SUPPORT",
-                    "AMOUNT_ROUTING",
-                    "PROVIDER_AVAILABILITY",
-                    "FALLBACK_RULE"
-                ),
-                true
-        );
+    private RouteDecision log(RouteDecision decision) {
         decisionLogger.log(decision);
         return decision;
     }
 
-    RouteDecision decision = new RouteDecision(
-            null,
-            "No available providers currently able to process the transaction."
-            + transaction.getBank() + ".",
-            List.of(
-                "BANK_SUPPORT",
-                "AMOUNT_ROUTING",
-                "PROVIDER_AVAILABILITY",
-                "ALTERNATIVE_PROVIDER"
-            ),
-            false
-    );
-    decisionLogger.log(decision);
-    return decision;
+    @Override
+    public RouteDecision route(Transaction transaction) {
+        if (transaction == null) {
+            return log(new RouteDecision(
+                    null,
+                    "Transaction cannot be null",
+                    List.of("INPUT_VALIDATION"),
+                    false));
+        }
+
+        List<String> appliedRules = new ArrayList<>();
+        RoutingRule bankSupportRule = rules.stream()
+                .filter(rule -> rule.type() == RoutingRule.Type.BANK_SUPPORT)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Bank support rule is not configured"));
+
+        if (!bankSupportRule.matches(transaction)) {
+            appliedRules.add(bankSupportRule.ruleId());
+            return log(new RouteDecision(
+                    null,
+                    "Unsupported bank: " + transaction.getBank(),
+                    appliedRules,
+                    false));
+        }
+        appliedRules.add(bankSupportRule.ruleId());
+
+        List<String> primaryFailures = new ArrayList<>();
+        Set<String> primaryProviderIds = new HashSet<>();
+        for (RoutingRule rule : rules) {
+            if (rule.type() != RoutingRule.Type.PROVIDER_SELECTION || !rule.matches(transaction)) {
+                continue;
+            }
+
+            appliedRules.add(rule.ruleId());
+            String providerId = Optional.ofNullable(rule.providerId(transaction))
+                    .flatMap(provider -> provider)
+                    .filter(id -> !id.isBlank())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Provider selection rule returned no provider: " + rule.ruleId()));
+            primaryProviderIds.add(providerId);
+            PaymentProvider provider = findProvider(providerId);
+            if (provider == null) {
+                primaryFailures.add(rule.ruleId() + " selected unconfigured provider " + providerId);
+                continue;
+            }
+            if (!supportsBank(provider, transaction)) {
+                primaryFailures.add(providerId + " does not support bank " + transaction.getBank());
+                continue;
+            }
+            if (!provider.isAvailable()) {
+                primaryFailures.add(providerId + " is unavailable");
+                continue;
+            }
+
+            String reason = primaryFailures.isEmpty()
+                    ? rule.ruleId() + " selected " + providerId
+                            + " (priority " + rule.priority() + "); bank support and availability checks passed."
+                    : "Higher-priority rule(s) could not route the transaction: "
+                            + String.join("; ", primaryFailures)
+                            + ". " + rule.ruleId() + " selected " + providerId + ".";
+            appliedRules.add("PROVIDER_AVAILABILITY");
+            return log(new RouteDecision(provider, reason, appliedRules, false));
+        }
+
+        List<String> fallbackRuleIds = new ArrayList<>();
+        for (RoutingRule rule : rules) {
+            if (rule.type() == RoutingRule.Type.FALLBACK && rule.matches(transaction)) {
+                fallbackRuleIds.add(rule.ruleId());
+            }
+        }
+        appliedRules.addAll(fallbackRuleIds);
+
+        PaymentProvider alternativeProvider = fallbackRuleIds.isEmpty()
+                ? null
+                : findAlternativeProvider(transaction, primaryProviderIds);
+        if (alternativeProvider != null) {
+            appliedRules.add("PROVIDER_AVAILABILITY");
+            String primaryReason = primaryFailures.isEmpty()
+                    ? "No primary provider rule matched"
+                    : "No primary provider qualified: " + String.join("; ", primaryFailures);
+            return log(new RouteDecision(
+                    alternativeProvider,
+                    primaryReason + ". Fallback rule " + fallbackRuleIds.get(0)
+                            + " selected " + alternativeProvider.getProviderId()
+                            + " using configured provider priority.",
+                    appliedRules,
+                    true));
+        }
+
+        String primaryReason = primaryFailures.isEmpty()
+                ? "No primary provider rule matched"
+                : "No primary provider qualified: " + String.join("; ", primaryFailures);
+        String fallbackReason = fallbackRuleIds.isEmpty()
+                ? " No fallback rule matched."
+                : " No eligible fallback provider is available for bank " + transaction.getBank() + ".";
+        return log(new RouteDecision(
+                null,
+                primaryReason + "." + fallbackReason,
+                appliedRules,
+                false));
     }
 }

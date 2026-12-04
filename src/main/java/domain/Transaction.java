@@ -15,9 +15,11 @@ public class Transaction {
 
     public Transaction(String transactionReference, BigDecimal amount, String bank, String customerId, Instant timestamp) {
 
-        // Validate input parameters
         if (transactionReference == null || transactionReference.isBlank()) {
             throw new IllegalArgumentException("Transaction reference must not be null or blank");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Transaction amount must be greater than zero");
         }
         if (bank == null || bank.isBlank()) {
             throw new IllegalArgumentException("Bank must not be null or blank");

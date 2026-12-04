@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Scanner;
+import java.util.UUID;
 
 import config.ApplicationConfig;
 import config.RiskConfig;
@@ -19,9 +20,7 @@ import providers.PaymentProvider;
 import providers.ProviderA;
 import providers.ProviderB;
 import risk.BasicRiskEvaluator;
-import risk.RiskLevel;
 import routing.DefaultRoutingEngine;
-import routing.RouteDecision;
 import rules.AmountRoutingRule;
 import rules.BankSupportRule;
 import rules.FallbackRule;
@@ -30,6 +29,7 @@ import service.OrderService;
 import service.PaymentMethodFactory;
 import service.PaymentProcessor;
 import service.ProductCatalog;
+import service.RoutedPaymentProcessor;
 import summary.ReceiptPrinter;
 
 
@@ -50,33 +50,25 @@ public class PayNestApplication {
         List<RoutingRule> rules = List.of(
             new BankSupportRule(1, config),
             new AmountRoutingRule(2, config),
+            new AmountRoutingRule(3, config, RoutingConfig.OTHER_AMOUNTS),
             new FallbackRule(99)
 
         );
 
-        // Initialize payment providers
-        List<PaymentProvider>providers = List.of(new ProviderA(), new ProviderB());
+        ProviderA providerA = new ProviderA();
+        ProviderB providerB = new ProviderB();
+        providerB.setAvailable(true);
+        List<PaymentProvider> providers = List.of(providerA, providerB);
         DefaultRoutingEngine routingEngine = new DefaultRoutingEngine(
             rules,
             providers,
             config,
             decisionLogger
         );
-        Transaction transaction = new Transaction("TXN-001", new BigDecimal("800.00"), "FNB","CUST-101", Instant.now());
-        RouteDecision decision = routingEngine.route(transaction);
-
-        System.out.println("Route decision: " + decision.getReason());
-        
-        System.out.println("Selected provider: " +
-                            (decision.getSelectedProvider() == null ? "NONE" :
-                        decision.getSelectedProvider().getProviderId()));
-
-        System.out.println("Fallback used: " +
-                            decision.isFallbackUsed());
-
-        RiskLevel riskLevel = riskEvaluator.evaluate(transaction);
-
-        System.out.println("Risk level: " + riskLevel);
+        RoutedPaymentProcessor routedPaymentProcessor = new RoutedPaymentProcessor(
+                riskEvaluator,
+                routingEngine,
+                new PaymentProcessor());
 
         // Simulate order creation and checkout process
         OrderService orderService = new OrderService();
@@ -87,13 +79,26 @@ public class PayNestApplication {
         orderService.addProductToOrder(order, productCatalog.findById(2), 2);
 
         List<PaymentMethod> availableMethods = PaymentMethodFactory.getAvailableMethods();
-        runCheckout(new Scanner(System.in), order, availableMethods);
+        runCheckout(new Scanner(System.in), order, availableMethods, routedPaymentProcessor, "CAPITEC");
     }
 
     // Method handles the checkout process, prompting the user to select a payment method and processing the payment.
     static void runCheckout(Scanner input, Order order, List<PaymentMethod> availableMethods) {
+        runCheckout(input, order, availableMethods, null, null);
+    }
+
+    static void runCheckout(
+            Scanner input,
+            Order order,
+            List<PaymentMethod> availableMethods,
+            RoutedPaymentProcessor routedPaymentProcessor,
+            String bankIdentifier) {
         PaymentProcessor paymentProcessor = new PaymentProcessor();
         ReceiptPrinter printer = new ReceiptPrinter();
+
+        if ((routedPaymentProcessor == null) != (bankIdentifier == null)) {
+            throw new IllegalArgumentException("Routing processor and bank identifier must be supplied together");
+        }
 
         while (true) {
             BigDecimal orderTotal = order.calculateTotal();
@@ -106,7 +111,20 @@ public class PayNestApplication {
                 return;
             }
 
-            if (paymentProcessor.processPayment(paymentMethod, orderTotal)) {
+            boolean paymentSucceeded;
+            if (routedPaymentProcessor == null) {
+                paymentSucceeded = paymentProcessor.processPayment(paymentMethod, orderTotal);
+            } else {
+                Transaction transaction = new Transaction(
+                        "TXN-" + UUID.randomUUID(),
+                        orderTotal,
+                        bankIdentifier,
+                        String.valueOf(order.getCustomer().getId()),
+                        Instant.now());
+                paymentSucceeded = routedPaymentProcessor.process(transaction, paymentMethod);
+            }
+
+            if (paymentSucceeded) {
                 System.out.println("\nCheckout complete. Printing receipt...\n");
                 printer.print(order);
                 return;

@@ -74,6 +74,7 @@ public class BasicRiskEvaluatorTest {
         assertEquals(RiskLevel.HIGH,result);
     }
 
+    // Test that the BasicRiskEvaluator correctly evaluates transaction frequency within a time window
     @Test
     void shouldReturnLowRiskForTwoTransactionsWithinTwoMinutes() {
 
@@ -141,6 +142,7 @@ void shouldNotTriggerHighRiskForTransactionsOutsideTwoMinuteWindow() {
     assertEquals(RiskLevel.LOW, result);
 }
 
+// Test that the BasicRiskEvaluator evaluates transaction frequency separately for each customer
 @Test
 void shouldEvaluateTransactionFrequencySeparatelyForEachCustomer() {
 
