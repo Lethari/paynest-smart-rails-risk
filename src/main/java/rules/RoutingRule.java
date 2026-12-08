@@ -2,7 +2,10 @@ package rules;
 
 import domain.Transaction;
 
+import java.util.List;
 import java.util.Optional;
+
+import providers.PaymentProvider;
 
 /**
  * A rule that may influence which payment provider is selected (Capstone 3).
@@ -20,6 +23,10 @@ public interface RoutingRule {
      * @return true if this rule applies to the transaction
      */
     boolean matches(Transaction transaction);
+
+    default boolean matches(Transaction transaction, List<PaymentProvider> providers) {
+        return matches(transaction);
+    }
 
     Type type();
 

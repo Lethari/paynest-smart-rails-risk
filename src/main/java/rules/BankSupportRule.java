@@ -1,14 +1,15 @@
 package rules;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import config.RoutingConfig;
 import domain.Transaction;
-
+import providers.PaymentProvider;
 
 public class BankSupportRule extends AbstractRoutingRule {
 
-    // This class implements a routing rule that checks if a transaction's bank is supported by any of the configured payment providers.
     private final RoutingConfig config;
 
     public BankSupportRule(int priority, RoutingConfig config) {
@@ -18,18 +19,34 @@ public class BankSupportRule extends AbstractRoutingRule {
 
     @Override
     public boolean matches(Transaction transaction) {
-        
         Objects.requireNonNull(transaction, "Transaction cannot be null");
+        return isSupportedByConfiguredProvider(transaction, config.getSupportedBanks().keySet());
+    }
+
+    @Override
+    public boolean matches(Transaction transaction, List<PaymentProvider> providers) {
+        Objects.requireNonNull(transaction, "Transaction cannot be null");
+        Objects.requireNonNull(providers, "Providers cannot be null");
+        return isSupportedByConfiguredProvider(
+                transaction,
+                providers.stream()
+                        .filter(Objects::nonNull)
+                        .map(PaymentProvider::getProviderId)
+                        .filter(Objects::nonNull)
+                        .toList());
+    }
+
+    private boolean isSupportedByConfiguredProvider(Transaction transaction, Iterable<String> providerIds) {
         String bank = transaction.getBank();
-        
-        return
-        config.getSupportedBanks()
-                .values()
-                .stream()
-                .filter(Objects::nonNull)
-                .anyMatch(banks -> banks.stream()
-                .filter(Objects::nonNull)
-                .anyMatch(supportedBank -> supportedBank.equalsIgnoreCase(bank)));
+        for (String providerId : providerIds) {
+            Set<String> banks = config.getSupportedBanks().get(providerId);
+            if (banks != null && banks.stream()
+                    .filter(Objects::nonNull)
+                    .anyMatch(supportedBank -> supportedBank.equalsIgnoreCase(bank))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

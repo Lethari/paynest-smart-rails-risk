@@ -21,7 +21,7 @@ import providers.ProviderB;
 import risk.BasicRiskEvaluator;
 import routing.DecisionLogger;
 import routing.DefaultRoutingEngine;
-import rules.AmountRoutingRule;
+import rules.ConfiguredProviderRule;
 import rules.BankSupportRule;
 import rules.FallbackRule;
 import rules.RoutingRule;
@@ -35,11 +35,7 @@ class RoutedPaymentProcessorTest {
                 ProviderA providerA = new ProviderA();
                 ProviderB providerB = new ProviderB();
                 providerB.setAvailable(true);
-                List<RoutingRule> rules = List.of(
-                new BankSupportRule(1, routingConfig),
-                new AmountRoutingRule(2, routingConfig),
-                new AmountRoutingRule(3, routingConfig, RoutingConfig.OTHER_AMOUNTS),
-                new FallbackRule(99));
+                List<RoutingRule> rules = configuredRules(routingConfig);
         DefaultRoutingEngine routingEngine = new DefaultRoutingEngine(
                 rules, List.of(providerA, providerB), routingConfig, new DecisionLogger());
         InMemoryTxnHistory history = new InMemoryTxnHistory();
@@ -69,11 +65,7 @@ class RoutedPaymentProcessorTest {
         void doesNotProcessPaymentWhenNoProviderCanRouteTheBank() {
                 RoutingConfig routingConfig = new RoutingConfig();
                 DefaultRoutingEngine routingEngine = new DefaultRoutingEngine(
-                List.of(
-                        new BankSupportRule(1, routingConfig),
-                        new AmountRoutingRule(2, routingConfig),
-                        new AmountRoutingRule(3, routingConfig, RoutingConfig.OTHER_AMOUNTS),
-                        new FallbackRule(99)),
+                configuredRules(routingConfig),
                 List.of(new ProviderA(), new ProviderB()),
                 routingConfig,
                 new DecisionLogger());
@@ -93,6 +85,16 @@ class RoutedPaymentProcessorTest {
                         Instant.now()),
                 paymentMethod(paymentCalls, true)));
         assertEquals(0, paymentCalls.get());
+        }
+
+        private List<RoutingRule> configuredRules(RoutingConfig config) {
+                java.util.ArrayList<RoutingRule> rules = new java.util.ArrayList<>();
+                rules.add(new BankSupportRule(1, config));
+                config.getProviderRoutingPolicies().stream()
+                        .map(ConfiguredProviderRule::new)
+                        .forEach(rules::add);
+                rules.add(new FallbackRule(99));
+                return rules;
         }
 
         private PaymentMethod paymentMethod(AtomicInteger calls, boolean succeeds) {

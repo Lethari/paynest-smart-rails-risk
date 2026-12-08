@@ -15,18 +15,29 @@ public class RouteDecision {
     private final String reason;
     private final List<String> appliedRules;
     private final boolean fallbackUsed;
+    private final String transactionReference;
 
     public RouteDecision(
             PaymentProvider selectedProvider,
             String reason,
             List<String> appliedRules,
             boolean fallbackUsed) {
+        this(selectedProvider, reason, appliedRules, fallbackUsed, null);
+    }
+
+    public RouteDecision(
+            PaymentProvider selectedProvider,
+            String reason,
+            List<String> appliedRules,
+            boolean fallbackUsed,
+            String transactionReference) {
         this.selectedProvider = selectedProvider;
         this.reason = reason;
         this.appliedRules = appliedRules != null
                 ? new ArrayList<>(appliedRules)
                 : new ArrayList<>();
         this.fallbackUsed = fallbackUsed;
+        this.transactionReference = transactionReference;
     }
 
     public PaymentProvider getSelectedProvider() {
@@ -43,5 +54,9 @@ public class RouteDecision {
 
     public boolean isFallbackUsed() {
         return fallbackUsed;
+    }
+
+    public String getTransactionReference() {
+        return transactionReference;
     }
 }

@@ -106,7 +106,8 @@ public class DefaultRoutingEngine implements RoutingEngine {
                     null,
                     "Transaction cannot be null",
                     List.of("INPUT_VALIDATION"),
-                    false));
+                    false,
+                    null));
         }
 
         List<String> appliedRules = new ArrayList<>();
@@ -115,24 +116,27 @@ public class DefaultRoutingEngine implements RoutingEngine {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Bank support rule is not configured"));
 
-        if (!bankSupportRule.matches(transaction)) {
-            appliedRules.add(bankSupportRule.ruleId());
+        appliedRules.add(bankSupportRule.ruleId());
+        if (!bankSupportRule.matches(transaction, providers)) {
             return log(new RouteDecision(
                     null,
                     "Unsupported bank: " + transaction.getBank(),
                     appliedRules,
-                    false));
+                    false,
+                    transaction.getTransactionReference()));
         }
-        appliedRules.add(bankSupportRule.ruleId());
 
         List<String> primaryFailures = new ArrayList<>();
         Set<String> primaryProviderIds = new HashSet<>();
         for (RoutingRule rule : rules) {
-            if (rule.type() != RoutingRule.Type.PROVIDER_SELECTION || !rule.matches(transaction)) {
+            if (rule.type() != RoutingRule.Type.PROVIDER_SELECTION) {
                 continue;
             }
 
             appliedRules.add(rule.ruleId());
+            if (!rule.matches(transaction)) {
+                continue;
+            }
             String providerId = Optional.ofNullable(rule.providerId(transaction))
                     .flatMap(provider -> provider)
                     .filter(id -> !id.isBlank())
@@ -148,6 +152,7 @@ public class DefaultRoutingEngine implements RoutingEngine {
                 primaryFailures.add(providerId + " does not support bank " + transaction.getBank());
                 continue;
             }
+            appliedRules.add("PROVIDER_AVAILABILITY");
             if (!provider.isAvailable()) {
                 primaryFailures.add(providerId + " is unavailable");
                 continue;
@@ -159,19 +164,21 @@ public class DefaultRoutingEngine implements RoutingEngine {
                     : "Higher-priority rule(s) could not route the transaction: "
                             + String.join("; ", primaryFailures)
                             + ". " + rule.ruleId() + " selected " + providerId + ".";
-            appliedRules.add("PROVIDER_AVAILABILITY");
-            return log(new RouteDecision(provider, reason, appliedRules, false));
+            return log(new RouteDecision(
+                    provider, reason, appliedRules, false, transaction.getTransactionReference()));
         }
 
-        List<String> fallbackRuleIds = new ArrayList<>();
+        List<String> matchedFallbackRuleIds = new ArrayList<>();
         for (RoutingRule rule : rules) {
-            if (rule.type() == RoutingRule.Type.FALLBACK && rule.matches(transaction)) {
-                fallbackRuleIds.add(rule.ruleId());
+            if (rule.type() == RoutingRule.Type.FALLBACK) {
+                appliedRules.add(rule.ruleId());
+                if (rule.matches(transaction)) {
+                    matchedFallbackRuleIds.add(rule.ruleId());
+                }
             }
         }
-        appliedRules.addAll(fallbackRuleIds);
 
-        PaymentProvider alternativeProvider = fallbackRuleIds.isEmpty()
+        PaymentProvider alternativeProvider = matchedFallbackRuleIds.isEmpty()
                 ? null
                 : findAlternativeProvider(transaction, primaryProviderIds);
         if (alternativeProvider != null) {
@@ -181,23 +188,25 @@ public class DefaultRoutingEngine implements RoutingEngine {
                     : "No primary provider qualified: " + String.join("; ", primaryFailures);
             return log(new RouteDecision(
                     alternativeProvider,
-                    primaryReason + ". Fallback rule " + fallbackRuleIds.get(0)
+                    primaryReason + ". Fallback rule " + matchedFallbackRuleIds.get(0)
                             + " selected " + alternativeProvider.getProviderId()
                             + " using configured provider priority.",
                     appliedRules,
-                    true));
+                    true,
+                    transaction.getTransactionReference()));
         }
 
         String primaryReason = primaryFailures.isEmpty()
                 ? "No primary provider rule matched"
                 : "No primary provider qualified: " + String.join("; ", primaryFailures);
-        String fallbackReason = fallbackRuleIds.isEmpty()
+        String fallbackReason = matchedFallbackRuleIds.isEmpty()
                 ? " No fallback rule matched."
                 : " No eligible fallback provider is available for bank " + transaction.getBank() + ".";
         return log(new RouteDecision(
                 null,
                 primaryReason + "." + fallbackReason,
                 appliedRules,
-                false));
+                false,
+                transaction.getTransactionReference()));
     }
 }

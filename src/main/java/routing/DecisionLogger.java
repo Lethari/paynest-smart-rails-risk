@@ -17,6 +17,10 @@ public class DecisionLogger {
                             :
                             decision.getSelectedProvider().getProviderId();
         System.out.println("[ROUTING AUDIT]"
+                            + " transactionReference="
+                            + (decision.getTransactionReference() == null
+                                    ? "UNKNOWN"
+                                    : decision.getTransactionReference())
                             + " provider=" + providerId
                             + " reason=" + decision.getReason()
                             + " appliedRules=" + decision.getAppliedRules()

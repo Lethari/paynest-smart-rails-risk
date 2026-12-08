@@ -10,30 +10,28 @@ import java.util.Set;
 
 public class RoutingConfig {
 
-    public static final String LOW_AMOUNTS = "LOW_AMOUNTS";
-    public static final String OTHER_AMOUNTS = "OTHER_AMOUNTS";
     public static final String PROVIDER_A = "PROVIDER_A";
     public static final String PROVIDER_B = "PROVIDER_B";
 
     private List<String> providerPriority;
-    private Map<String, BigDecimal> thresholds;
-    private Map<String, String> amountProviderMapping;
+    private List<ProviderRoutingPolicy> providerRoutingPolicies;
     private Map<String, Set<String>> supportedBanks;
 
     public RoutingConfig() {
         this.providerPriority = new ArrayList<>();
         this.providerPriority.addAll(List.of(PROVIDER_A, PROVIDER_B));
-        this.thresholds = new HashMap<>();
         this.supportedBanks = new HashMap<>();
-        this.amountProviderMapping = new HashMap<>();
-        this.supportedBanks.put(PROVIDER_A,new HashSet<>(Set.of("FNB", "ABSA")));
-        this.supportedBanks.put(PROVIDER_B,new HashSet<>(Set.of("STANDARD_BANK", "CAPITEC")));
-        this.thresholds.put(LOW_AMOUNTS, new BigDecimal("1000.00"));
-        this.amountProviderMapping.put(LOW_AMOUNTS, PROVIDER_A);
-        this.amountProviderMapping.put(OTHER_AMOUNTS, PROVIDER_B);
+        this.providerRoutingPolicies = new ArrayList<>(List.of(
+                new ProviderRoutingPolicy(
+                        "LOW_AMOUNT_PROVIDER_A", 2, PROVIDER_A,
+                        null, false, new BigDecimal("1000.00"), true),
+                new ProviderRoutingPolicy(
+                        "HIGH_AMOUNT_PROVIDER_B", 3, PROVIDER_B,
+                        new BigDecimal("1000.00"), false, null, false)));
+        this.supportedBanks.put(PROVIDER_A, new HashSet<>(Set.of("FNB", "ABSA")));
+        this.supportedBanks.put(PROVIDER_B, new HashSet<>(Set.of("STANDARD_BANK", "CAPITEC")));
     }
 
-    // Getters and setters for the configuration properties
     public List<String> getProviderPriority() {
         return providerPriority;
     }
@@ -44,24 +42,14 @@ public class RoutingConfig {
                 : new ArrayList<>(providerPriority);
     }
 
-    public Map<String, BigDecimal> getThresholds() {
-        return thresholds;
+    public List<ProviderRoutingPolicy> getProviderRoutingPolicies() {
+        return List.copyOf(providerRoutingPolicies);
     }
 
-    public Map<String, String> getAmountProviderMapping() {
-        return amountProviderMapping;
-    }
-
-    public void setAmountProviderMapping(Map<String, String> amountProviderMapping) {
-        this.amountProviderMapping = amountProviderMapping == null
-                ? new HashMap<>()
-                : new HashMap<>(amountProviderMapping);
-    }
-
-    public void setThresholds(Map<String, BigDecimal> thresholds) {
-        this.thresholds = thresholds == null
-                ? new HashMap<>()
-                : new HashMap<>(thresholds);
+    public void setProviderRoutingPolicies(List<ProviderRoutingPolicy> providerRoutingPolicies) {
+        this.providerRoutingPolicies = providerRoutingPolicies == null
+                ? new ArrayList<>()
+                : new ArrayList<>(providerRoutingPolicies);
     }
 
     public Map<String, Set<String>> getSupportedBanks() {
