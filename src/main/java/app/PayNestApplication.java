@@ -2,6 +2,7 @@ package app;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 import java.util.UUID;
@@ -9,7 +10,6 @@ import java.util.UUID;
 import config.ApplicationConfig;
 import config.RiskConfig;
 import config.RoutingConfig;
-import routing.DecisionLogger;
 import domain.Customer;
 import domain.Order;
 import domain.Transaction;
@@ -20,9 +20,10 @@ import providers.PaymentProvider;
 import providers.ProviderA;
 import providers.ProviderB;
 import risk.BasicRiskEvaluator;
+import routing.DecisionLogger;
 import routing.DefaultRoutingEngine;
-import rules.AmountRoutingRule;
 import rules.BankSupportRule;
+import rules.ConfiguredProviderRule;
 import rules.FallbackRule;
 import rules.RoutingRule;
 import service.OrderService;
@@ -47,13 +48,12 @@ public class PayNestApplication {
         BasicRiskEvaluator riskEvaluator = new BasicRiskEvaluator(historyProvider, riskConfig);
         DecisionLogger decisionLogger = new DecisionLogger();
 
-        List<RoutingRule> rules = List.of(
-            new BankSupportRule(1, config),
-            new AmountRoutingRule(2, config),
-            new AmountRoutingRule(3, config, RoutingConfig.OTHER_AMOUNTS),
-            new FallbackRule(99)
-
-        );
+        List<RoutingRule> rules = new ArrayList<>();
+        rules.add(new BankSupportRule(1, config));
+        config.getProviderRoutingPolicies().stream()
+                .map(ConfiguredProviderRule::new)
+                .forEach(rules::add);
+        rules.add(new FallbackRule(99));
 
         ProviderA providerA = new ProviderA();
         ProviderB providerB = new ProviderB();

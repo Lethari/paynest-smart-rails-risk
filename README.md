@@ -109,10 +109,30 @@ The customer still chooses a payment method (Card, EFT, or Wallet); processor se
 Routing proceeds in phases:
 
 1. `BANK_SUPPORT` rejects unsupported banks immediately; fallback is never considered for them.
-2. Matching provider-selection rules are considered by ascending priority. If priorities tie, rule IDs sort alphabetically. The first configured, bank-supporting, available provider wins.
+2. Provider-selection rules are considered by ascending priority. If priorities tie, rule IDs sort alphabetically. Each checked rule is recorded, including rules that do not match. The first configured, bank-supporting, available provider wins.
 3. If no primary provider qualifies, matching fallback rules are evaluated by priority. A fallback provider is chosen from `RoutingConfig.providerPriority`; `fallbackUsed` is true only when one is selected.
 
-For example, an R800 FNB attempt selects Provider A via `AMOUNT_ROUTING` without fallback. A R2,500 CAPITEC attempt selects Provider B when available; if Provider B is unavailable, no provider can handle that bank under the default configuration, so the attempt is not processed. A R500 CAPITEC attempt uses Provider B as a fallback when it is available because the low-amount policy prefers Provider A, which does not support CAPITEC. The decision reason names that bank-support mismatch.
+`RoutingConfig.providerRoutingPolicies` defines each provider-selection rule's ID, priority, provider, and inclusive/exclusive amount bounds. The defaults route amounts up to and including R1,000.00 to Provider A and amounts above that to Provider B; adding a new policy does not require adding a fixed amount category or changing a rule class. Bank support is checked against the configured bank list intersected with the providers actually supplied to the engine.
+
+Two reproducible default-configuration traces (the demo enables Provider B) are:
+
+```text
+Input: reference=TXN-README-001, amount=R800.00, bank=FNB, customer=CUST-101
+Provider availability: Provider A=available, Provider B=available
+Rules checked: BANK_SUPPORT (supported); LOW_AMOUNT_PROVIDER_A (matched); PROVIDER_AVAILABILITY
+Reason: LOW_AMOUNT_PROVIDER_A selected PROVIDER_A (priority 2); bank support and availability checks passed.
+Selected provider: PROVIDER_A
+Fallback used: false
+
+Input: reference=TXN-README-002, amount=R500.00, bank=CAPITEC, customer=CUST-101
+Provider availability: Provider A=available, Provider B=available
+Rules checked: BANK_SUPPORT (supported); LOW_AMOUNT_PROVIDER_A (matched, but Provider A does not support CAPITEC); HIGH_AMOUNT_PROVIDER_B (not matched); FALLBACK (matched); PROVIDER_AVAILABILITY
+Reason: No primary provider qualified: PROVIDER_A does not support bank CAPITEC. Fallback rule FALLBACK selected PROVIDER_B using configured provider priority.
+Selected provider: PROVIDER_B
+Fallback used: true
+```
+
+The decision logger emits the transaction reference, selected provider, reason, ordered rule trace, and fallback flag for each route decision. An R2,500 CAPITEC attempt selects Provider B when available; if Provider B is unavailable, no provider can handle that bank under the default configuration, so the attempt is not processed.
 
 `RiskConfig` controls LOW/MEDIUM/HIGH amount limits and the transaction-frequency window and count. Frequency is evaluated per customer before the current attempt is added to history. The demo enables Provider B explicitly; provider availability can be toggled to exercise fallback and no-route outcomes. Production code should obtain the bank identifier and provider availability from its payment instruction and operations configuration rather than the demo values.
 
@@ -127,6 +147,7 @@ unified-payment-system/
 │   │       │   └── PayNestApplication.java
 │   │       ├── config/
 │   │       │   ├── ApplicationConfig.java
+│   │       │   ├── ProviderRoutingPolicy.java
 │   │       │   ├── RiskConfig.java
 │   │       │   └── RoutingConfig.java
 │   │       ├── domain/
@@ -159,7 +180,7 @@ unified-payment-system/
 │   │       │   ├── DecisionLogger.java
 │   │       │   └── RouteDecision.java
 │   │       ├── rules/
-│   │       │   ├── AmountRoutingRule.java
+│   │       │   ├── ConfiguredProviderRule.java
 │   │       │   ├── BankSupportRule.java
 │   │       │   └── FallbackRule.java
 │   │       ├── service/
@@ -196,7 +217,7 @@ unified-payment-system/
 
 ## Tests
 
-The JUnit tests cover checkout and payment behavior, transaction validation, configurable risk tiers and velocity, routing priority and fallback cases, and that checkout processing stops when no provider is eligible.
+The JUnit tests cover checkout and payment behavior, transaction validation, configurable risk tiers and velocity, routing priority including alphabetical tie-breaking, amount boundaries, provider availability fallback, complete rule traces, and that checkout processing stops when no provider is eligible.
 
 ### Windows
 
