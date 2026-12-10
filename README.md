@@ -218,6 +218,7 @@ unified-payment-system/
 ## Tests
 
 The JUnit tests cover checkout and payment behavior, transaction validation, configurable risk tiers and velocity, routing priority including alphabetical tie-breaking, amount boundaries, provider availability fallback, complete rule traces, and that checkout processing stops when no provider is eligible.
+64 tests, 0 failures, 0 errors, 0 skipped.
 
 ### Windows
 
